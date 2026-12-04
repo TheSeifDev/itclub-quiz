@@ -1,8 +1,8 @@
 import { useSession, setResponseHeader } from "@tanstack/react-start/server";
-import { neonQuery, neonExecute, neonUserError } from "./neon.server";
+import { neonQuery, neonExecute, neonUserError, getRuntimeEnv } from "./neon.server";
 import type { Company, Question, SessionView, Ranking } from "./quiz-rules";
 export async function identity() {
-  const secret = process.env["SESSION_SECRET"];
+  const secret = getRuntimeEnv("SESSION_SECRET");
   if (!secret || secret.length < 64)
     throw new Error("SESSION_SECRET must be a random value of at least 64 characters.");
   setResponseHeader("Cache-Control", "no-store");

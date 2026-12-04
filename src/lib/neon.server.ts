@@ -24,9 +24,16 @@ type NeonError = Error & { status: number; code?: string | undefined; kind: Neon
 const makeSql = (url: string) => neon(url, { fullResults: true });
 let _sql: ReturnType<typeof makeSql> | null = null;
 
+export function getRuntimeEnv(name: string): string | undefined {
+  const fromProcess = process.env[name];
+  if (fromProcess) return fromProcess;
+  const fromGlobal = (globalThis as { __env__?: Record<string, unknown> }).__env__?.[name];
+  return typeof fromGlobal === "string" && fromGlobal.length > 0 ? fromGlobal : undefined;
+}
+
 function db() {
   if (_sql) return _sql;
-  const url = process.env["DATABASE_URL"];
+  const url = getRuntimeEnv("DATABASE_URL");
   if (!url) throw new Error("Missing DATABASE_URL");
   _sql = makeSql(url);
   return _sql;
