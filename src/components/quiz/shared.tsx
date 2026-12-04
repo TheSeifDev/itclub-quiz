@@ -1,6 +1,6 @@
 import { Link, ClientOnly } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, ShieldCheck, Trophy, Users } from "lucide-react";
+import { ArrowUpRight, Trophy, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import logo from "@/assets/logo.asset.json";
 import type { Ranking, SessionView } from "@/lib/quiz-rules";
@@ -16,17 +16,14 @@ export function Header({ host = false }: { host?: boolean }) {
           <div className="eyebrow mt-1">Think fast. Go further.</div>
         </div>
       </Link>
-      <Button asChild variant="outline" className="hidden sm:inline-flex">
-        <Link to={host ? "/" : "/admin"}>
-          {host ? <ArrowUpRight /> : <ShieldCheck />}
-          {host ? "Event screen" : "Host console"}
-        </Link>
-      </Button>
-      <Button asChild variant="ghost" size="icon" className="sm:hidden" aria-label="Host console">
-        <Link to="/admin">
-          <ShieldCheck />
-        </Link>
-      </Button>
+      {host && (
+        <Button asChild variant="outline" className="hidden sm:inline-flex">
+          <Link to="/">
+            <ArrowUpRight />
+            Event screen
+          </Link>
+        </Button>
+      )}
     </header>
   );
 }
