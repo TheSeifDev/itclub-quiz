@@ -32,4 +32,19 @@ describe("Event rules", () => {
     ).toBe(false));
   it("requires a nonempty student name", () =>
     expect(nameSchema.safeParse("   ").success).toBe(false));
+  it("strips invisible/control characters and rejects HTML or emoji-only names", () => {
+    expect(nameSchema.parse("  Ａｌｉｃｅ\u200B\u202E  ")).toBe("Alice");
+    expect(nameSchema.safeParse("<script>alert(1)</script>").success).toBe(false);
+    expect(nameSchema.safeParse("🔥🔥🔥").success).toBe(false);
+    expect(nameSchema.safeParse("A".repeat(25)).success).toBe(false);
+  });
+  it("rejects unknown extra fields on answer payloads", () =>
+    expect(
+      answerSchema.safeParse({
+        code: "ABC123",
+        questionId: "5a171d4c-1b01-4c50-8b29-0d538f6b1022",
+        choice: 1,
+        score: 9999,
+      }).success,
+    ).toBe(false));
 });

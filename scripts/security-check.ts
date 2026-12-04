@@ -232,6 +232,19 @@ async function main() {
     assert(badNext.body.error, "Next while session is open must be rejected");
     console.log("PASS: Invalid state transitions rejected");
 
+    // Multiple players sharing one NAT IP (>10 in a burst) can join without hitting a tight IP cap
+    for (let i = 1; i <= 12; i++) {
+      const natJar = new CookieJar();
+      const natJoin = await callFn<string>(
+        fns["joinSession"]!,
+        "POST",
+        { code, name: `NatUser${i}-${Date.now().toString().slice(-4)}` },
+        natJar,
+      );
+      assert(natJoin.body.value, `Shared-IP join #${i} should succeed: ${natJoin.body.error}`);
+    }
+    console.log("PASS: Shared-IP burst joins (12 players) allowed under 300/min cap");
+
     // Player joins
     const playerJar = new CookieJar();
     const playerName = `SecBot-${Date.now().toString().slice(-6)}`;
@@ -292,7 +305,7 @@ async function main() {
     assert(afterClose.body.error, "submitAnswer after close must be rejected");
     console.log("PASS: submitAnswer rejected after session closed");
   } finally {
-    await callFn(fns["hostAction"]!, "POST", { code, action: "close" }, adminJar).catch(() => {});
+    await callFn(fns["hostAction"]!, "POST", { code, action: "close" }, adminJar).catch(() => { });
   }
 }
 

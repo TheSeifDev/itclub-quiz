@@ -256,8 +256,8 @@ export const joinSession = createServerFn({ method: "POST" })
       if (existing) return existing;
       consumeRateLimit(
         `join:ip:${clientIp()}`,
-        10,
-        10 * 60 * 1000,
+        300,
+        60 * 1000,
         "Too many join attempts. Try again in a moment.",
       );
       const { rows } = await neonExecute(
@@ -309,12 +309,6 @@ export const submitAnswer = createServerFn({ method: "POST" })
   .handler(({ data }) =>
     safe(async () => {
       const id = await playerId(data.code);
-      consumeRateLimit(
-        `submit:ip:${clientIp()}`,
-        30,
-        60 * 1000,
-        "Too many submissions. Slow down and try again.",
-      );
       consumeRateLimit(
         `submit:player:${id}`,
         20,
