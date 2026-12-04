@@ -40,7 +40,7 @@ function toNeonError(err: any, write: boolean): NeonError {
   let kind: NeonErrorKind;
   let status: number;
 
-  if (code === "28P01" || code === "28000") {
+  if (code === "28P01" || code === "28000" || /Missing DATABASE_URL/i.test(msg)) {
     kind = "stale_connection";
     status = 503;
   } else if (/endpoint (has been disabled|is disabled)/i.test(msg)) {
@@ -103,7 +103,7 @@ export async function neonQuery<T = NeonResult>(
       return await run<T>(query, params);
     } catch (err) {
       const e = toNeonError(err, false);
-      if (e.kind === "unavailable" && attempt < 3) {
+      if (e.kind === "unavailable" && attempt < 4) {
         await sleep(500 * 2 ** (attempt - 1));
         continue;
       }
