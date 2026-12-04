@@ -1,23 +1,57 @@
 import { useSession, setResponseHeader } from "@tanstack/react-start/server";
 import { neonQuery, neonExecute, neonUserError, getRuntimeEnv } from "./neon.server";
 import type { Company, Question, SessionView, Ranking } from "./quiz-rules";
+export class PublicError extends Error {}
+
+export async function hashDigest(value: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes.slice(0, 8)))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 export async function identity() {
   const secret = getRuntimeEnv("SESSION_SECRET");
   if (!secret || secret.length < 64)
     throw new Error("SESSION_SECRET must be a random value of at least 64 characters.");
   setResponseHeader("Cache-Control", "no-store");
-  return useSession<{ admin?: boolean; players?: Record<string, string> }>({
+  return useSession<{
+    admin?: boolean;
+    adminEmail?: string;
+    adminDigest?: string;
+    players?: Record<string, string>;
+  }>({
     password: secret,
     name: "itclub-session",
     maxAge: 86400,
     cookie: { httpOnly: true, secure: true, sameSite: "lax", path: "/" },
   });
 }
+
+export async function isValidAdminSession(
+  data: { admin?: boolean; adminEmail?: string; adminDigest?: string },
+): Promise<boolean> {
+  if (!data.admin || !data.adminEmail || !data.adminDigest) return false;
+  const { rows } = await neonQuery(
+    "select password_hash from public.host_accounts where email=$1 limit 1",
+    [data.adminEmail],
+  );
+  const hash = rows[0]?.["password_hash"];
+  if (typeof hash !== "string") return false;
+  return (await hashDigest(hash)) === data.adminDigest;
+}
+
 export async function requireAdmin() {
   const s = await identity();
-  if (!s.data.admin) throw new Error("Host access required.");
+  if (!(await isValidAdminSession(s.data))) {
+    if (s.data.admin) {
+      await s.update({ admin: false, adminEmail: undefined, adminDigest: undefined });
+    }
+    throw new PublicError("Host access required.");
+  }
   return s;
 }
+
 export async function safe<T>(
   fn: () => Promise<T>,
 ): Promise<{ value: T; error: null } | { value: null; error: string }> {
@@ -26,7 +60,8 @@ export async function safe<T>(
   } catch (e) {
     console.error(e);
     if ((e as { kind?: string }).kind) return { value: null, error: neonUserError(e).message };
-    return { value: null, error: e instanceof Error ? e.message : "Request failed." };
+    if (e instanceof PublicError) return { value: null, error: e.message };
+    return { value: null, error: "Request failed." };
   }
 }
 export async function companies(): Promise<Company[]> {
@@ -94,7 +129,7 @@ export async function sessionView(code?: string): Promise<SessionView | null> {
 export async function playerId(code: string) {
   const session = await identity();
   const id = session.data.players?.[code];
-  if (!id) throw new Error("Join this round first.");
+  if (!id) throw new PublicError("Join this round first.");
   return id;
 }
 export { neonQuery, neonExecute };

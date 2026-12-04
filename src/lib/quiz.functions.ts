@@ -6,6 +6,9 @@ import { answerSchema, codeSchema, nameSchema } from "./quiz-rules";
 import {
   identity,
   requireAdmin,
+  isValidAdminSession,
+  hashDigest,
+  PublicError,
   safe,
   companies,
   sessionView,
@@ -16,6 +19,27 @@ import {
 const codeInput = z.object({ code: codeSchema });
 const unknownHostHash =
   "pbkdf2-sha256$600000$3wigFaLqqSKlQtm+tKm+lw==$D+Lq/rfMzf1gEwgWzGMrubOcY9WvJxEN81QJ7tG9K8g=";
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 5;
+const loginFailures = new Map<string, number[]>();
+
+function checkLoginRateLimit(key: string) {
+  const now = Date.now();
+  const recent = (loginFailures.get(key) ?? []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  if (recent.length > 0) loginFailures.set(key, recent);
+  else loginFailures.delete(key);
+  if (recent.length >= LOGIN_MAX_FAILURES) {
+    throw new PublicError("Too many login attempts. Try again in a few minutes.");
+  }
+}
+
+function recordLoginFailure(key: string) {
+  const now = Date.now();
+  if (loginFailures.size > 1000) loginFailures.clear();
+  const recent = (loginFailures.get(key) ?? []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  recent.push(now);
+  loginFailures.set(key, recent);
+}
 export const getLobby = createServerFn({ method: "GET" }).handler(() =>
   safe(async () => ({ companies: await companies(), session: await sessionView() })),
 );
@@ -25,7 +49,12 @@ export const getSession = createServerFn({ method: "GET" })
 export const getHost = createServerFn({ method: "GET" }).handler(() =>
   safe(async () => {
     const s = await identity();
-    if (!s.data.admin) return { unlocked: false, questions: [] };
+    if (!(await isValidAdminSession(s.data))) {
+      if (s.data.admin) {
+        await s.update({ admin: false, adminEmail: undefined, adminDigest: undefined });
+      }
+      return { unlocked: false, questions: [] };
+    }
     const { rows } = await neonQuery(
       "select id,company_id,text,options,position,correct_index from questions order by company_id,position limit 60",
     );
@@ -54,26 +83,35 @@ export const unlockHost = createServerFn({ method: "POST" })
   .handler(({ data }) =>
     safe(async () => {
       const email = data.email.toLowerCase();
-        const { rows } = await neonQuery(
-          "select password_hash from public.host_accounts where email=$1 limit 1",
-          [email],
-        );
+      checkLoginRateLimit(email);
+      const { rows } = await neonQuery(
+        "select password_hash from public.host_accounts where email=$1 limit 1",
+        [email],
+      );
       const account = rows[0];
       const passwordHash =
         typeof account?.["password_hash"] === "string"
           ? account["password_hash"]
           : unknownHostHash;
       const validPassword = await verifyAdminPassword(data.password, passwordHash);
-      if (!account || !validPassword) throw new Error("Incorrect email or password.");
+      if (!account || !validPassword) {
+        recordLoginFailure(email);
+        throw new PublicError("Incorrect email or password.");
+      }
+      loginFailures.delete(email);
       const s = await identity();
-      await s.update({ admin: true });
+      await s.update({
+        admin: true,
+        adminEmail: email,
+        adminDigest: await hashDigest(passwordHash),
+      });
       return true;
     }),
   );
 export const lockHost = createServerFn({ method: "POST" }).handler(() =>
   safe(async () => {
     const s = await identity();
-    await s.update({ admin: false });
+    await s.update({ admin: false, adminEmail: undefined, adminDigest: undefined });
     return true;
   }),
 );
@@ -86,7 +124,7 @@ export const startSession = createServerFn({ method: "POST" })
         data.companyId,
       ]);
       if (Number(count.rows[0]?.["n"]) !== 10)
-        throw new Error("This company needs exactly 10 questions.");
+        throw new PublicError("This company needs exactly 10 questions.");
       const code = Array.from(
         crypto.getRandomValues(new Uint8Array(6)),
         (n) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32],
@@ -118,20 +156,20 @@ export const hostAction = createServerFn({ method: "POST" })
     safe(async () => {
       await requireAdmin();
       const view = await sessionView(data.code);
-      if (!view) throw new Error("Session not found.");
+      if (!view) throw new PublicError("Session not found.");
       if (data.action === "close")
         await neonExecute(
           "update sessions set status='closed',ends_at=least(ends_at,now()) where code=$1 and status='open'",
           [data.code],
         );
       else if (data.action === "reveal") {
-        if (view.status === "open") throw new Error("Close the round before revealing answers.");
+        if (view.status === "open") throw new PublicError("Close the round before revealing answers.");
         await neonExecute(
           "update sessions set status='revealing',reveal_position=1,show_leaderboard=false where code=$1",
           [data.code],
         );
       } else {
-        if (view.status !== "revealing") throw new Error("Reveal the answers first.");
+        if (view.status !== "revealing") throw new PublicError("Reveal the answers first.");
         const statements = {
           next: "update sessions set reveal_position=least(10,reveal_position+1),show_leaderboard=false where code=$1",
           previous:
@@ -157,7 +195,7 @@ export const joinSession = createServerFn({ method: "POST" })
         [data.code, data.name],
       );
       const id = rows[0]?.["id"];
-      if (!id) throw new Error("That name is taken, or this round has closed.");
+      if (!id) throw new PublicError("That name is taken, or this round has closed.");
       await cookie.update({ players: { ...cookie.data.players, [data.code]: String(id) } });
       return String(id);
     }),
@@ -168,7 +206,7 @@ export const getPlay = createServerFn({ method: "GET" })
     safe(async () => {
       const id = await playerId(data.code);
       const view = await sessionView(data.code);
-      if (!view) throw new Error("Session not found.");
+      if (!view) throw new PublicError("Session not found.");
       const { rows } = await neonQuery(
         "select q.id,q.text,q.options,q.position,a.choice from questions q left join answers a on a.question_id=q.id and a.player_id=$2 where q.company_id=$1 order by q.position limit 10",
         [view.companyId, id],
@@ -222,7 +260,7 @@ export const updateQuestion = createServerFn({ method: "POST" })
         "update questions set text=$2,options=$3::jsonb,correct_index=$4 where id=$1",
         [data.id, data.text, JSON.stringify(data.options), data.correctIndex],
       );
-      if (!rowCount) throw new Error("Question not found.");
+      if (!rowCount) throw new PublicError("Question not found.");
       return true;
     }),
   );
