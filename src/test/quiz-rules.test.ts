@@ -1,0 +1,35 @@
+import { describe, it, expect } from "vitest";
+import {
+  SESSION_SECONDS,
+  QUESTION_COUNT,
+  POLL_MS,
+  pointsForAnswer,
+  canAnswer,
+  answerSchema,
+  nameSchema,
+} from "@/lib/quiz-rules";
+describe("Event rules", () => {
+  it("allows a fifteen minute round", () => expect(SESSION_SECONDS).toBe(900));
+  it("has ten questions per round", () => expect(QUESTION_COUNT).toBe(10));
+  it("polls between three and five seconds", () => {
+    expect(POLL_MS).toBeGreaterThanOrEqual(3000);
+    expect(POLL_MS).toBeLessThanOrEqual(5000);
+  });
+  it("awards 1000 for an immediate correct answer", () =>
+    expect(pointsForAnswer(true, 0)).toBe(1000));
+  it("deducts a small time penalty", () => expect(pointsForAnswer(true, 30)).toBe(997));
+  it("gives wrong answers zero", () => expect(pointsForAnswer(false, 0)).toBe(0));
+  it("rejects answers at the exact deadline", () =>
+    expect(canAnswer("open", 900000, 900000)).toBe(false));
+  it("rejects closed sessions", () => expect(canAnswer("closed", 900000, 1)).toBe(false));
+  it("accepts only four answer choices", () =>
+    expect(
+      answerSchema.safeParse({
+        code: "ABC123",
+        questionId: "5a171d4c-1b01-4c50-8b29-0d538f6b1022",
+        choice: 4,
+      }).success,
+    ).toBe(false));
+  it("requires a nonempty student name", () =>
+    expect(nameSchema.safeParse("   ").success).toBe(false));
+});

@@ -1,0 +1,632 @@
+[
+  {
+    "name": "Microsoft (sample)",
+    "questions": [
+      {
+        "text": "What does CPU stand for?",
+        "options": [
+          "Central Processing Unit",
+          "Computer Personal Utility",
+          "Central Program User",
+          "Control Processing Unit"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "Which protocol secures web traffic?",
+        "options": [
+          "FTP",
+          "HTTP",
+          "HTTPS",
+          "SMTP"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "Which data structure follows FIFO?",
+        "options": [
+          "Stack",
+          "Queue",
+          "Tree",
+          "Graph"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "What is the purpose of DNS?",
+        "options": [
+          "Encrypt files",
+          "Resolve domain names",
+          "Store passwords",
+          "Compile code"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which is a relational database?",
+        "options": [
+          "PostgreSQL",
+          "Redis",
+          "HTML",
+          "Git"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "What does an API allow?",
+        "options": [
+          "Only store images",
+          "Connect software systems",
+          "Replace hardware",
+          "Design logos"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which language runs natively in a browser?",
+        "options": [
+          "C++",
+          "Java",
+          "JavaScript",
+          "Rust"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What does Git track?",
+        "options": [
+          "Network speed",
+          "Source code changes",
+          "CPU temperature",
+          "Screen size"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which practice improves account security?",
+        "options": [
+          "Reusing passwords",
+          "Sharing codes",
+          "Multi-factor authentication",
+          "Public passwords"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What is cloud computing?",
+        "options": [
+          "Remote computing resources",
+          "Weather forecasting only",
+          "A local hard drive",
+          "A display technology"
+        ],
+        "correct_index": 0
+      }
+    ]
+  },
+  {
+    "name": "Google (sample)",
+    "questions": [
+      {
+        "text": "What does CPU stand for?",
+        "options": [
+          "Central Processing Unit",
+          "Computer Personal Utility",
+          "Central Program User",
+          "Control Processing Unit"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "Which protocol secures web traffic?",
+        "options": [
+          "FTP",
+          "HTTP",
+          "HTTPS",
+          "SMTP"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "Which data structure follows FIFO?",
+        "options": [
+          "Stack",
+          "Queue",
+          "Tree",
+          "Graph"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "What is the purpose of DNS?",
+        "options": [
+          "Encrypt files",
+          "Resolve domain names",
+          "Store passwords",
+          "Compile code"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which is a relational database?",
+        "options": [
+          "PostgreSQL",
+          "Redis",
+          "HTML",
+          "Git"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "What does an API allow?",
+        "options": [
+          "Only store images",
+          "Connect software systems",
+          "Replace hardware",
+          "Design logos"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which language runs natively in a browser?",
+        "options": [
+          "C++",
+          "Java",
+          "JavaScript",
+          "Rust"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What does Git track?",
+        "options": [
+          "Network speed",
+          "Source code changes",
+          "CPU temperature",
+          "Screen size"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which practice improves account security?",
+        "options": [
+          "Reusing passwords",
+          "Sharing codes",
+          "Multi-factor authentication",
+          "Public passwords"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What is cloud computing?",
+        "options": [
+          "Remote computing resources",
+          "Weather forecasting only",
+          "A local hard drive",
+          "A display technology"
+        ],
+        "correct_index": 0
+      }
+    ]
+  },
+  {
+    "name": "Amazon (sample)",
+    "questions": [
+      {
+        "text": "What does CPU stand for?",
+        "options": [
+          "Central Processing Unit",
+          "Computer Personal Utility",
+          "Central Program User",
+          "Control Processing Unit"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "Which protocol secures web traffic?",
+        "options": [
+          "FTP",
+          "HTTP",
+          "HTTPS",
+          "SMTP"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "Which data structure follows FIFO?",
+        "options": [
+          "Stack",
+          "Queue",
+          "Tree",
+          "Graph"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "What is the purpose of DNS?",
+        "options": [
+          "Encrypt files",
+          "Resolve domain names",
+          "Store passwords",
+          "Compile code"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which is a relational database?",
+        "options": [
+          "PostgreSQL",
+          "Redis",
+          "HTML",
+          "Git"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "What does an API allow?",
+        "options": [
+          "Only store images",
+          "Connect software systems",
+          "Replace hardware",
+          "Design logos"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which language runs natively in a browser?",
+        "options": [
+          "C++",
+          "Java",
+          "JavaScript",
+          "Rust"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What does Git track?",
+        "options": [
+          "Network speed",
+          "Source code changes",
+          "CPU temperature",
+          "Screen size"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which practice improves account security?",
+        "options": [
+          "Reusing passwords",
+          "Sharing codes",
+          "Multi-factor authentication",
+          "Public passwords"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What is cloud computing?",
+        "options": [
+          "Remote computing resources",
+          "Weather forecasting only",
+          "A local hard drive",
+          "A display technology"
+        ],
+        "correct_index": 0
+      }
+    ]
+  },
+  {
+    "name": "IBM (sample)",
+    "questions": [
+      {
+        "text": "What does CPU stand for?",
+        "options": [
+          "Central Processing Unit",
+          "Computer Personal Utility",
+          "Central Program User",
+          "Control Processing Unit"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "Which protocol secures web traffic?",
+        "options": [
+          "FTP",
+          "HTTP",
+          "HTTPS",
+          "SMTP"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "Which data structure follows FIFO?",
+        "options": [
+          "Stack",
+          "Queue",
+          "Tree",
+          "Graph"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "What is the purpose of DNS?",
+        "options": [
+          "Encrypt files",
+          "Resolve domain names",
+          "Store passwords",
+          "Compile code"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which is a relational database?",
+        "options": [
+          "PostgreSQL",
+          "Redis",
+          "HTML",
+          "Git"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "What does an API allow?",
+        "options": [
+          "Only store images",
+          "Connect software systems",
+          "Replace hardware",
+          "Design logos"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which language runs natively in a browser?",
+        "options": [
+          "C++",
+          "Java",
+          "JavaScript",
+          "Rust"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What does Git track?",
+        "options": [
+          "Network speed",
+          "Source code changes",
+          "CPU temperature",
+          "Screen size"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which practice improves account security?",
+        "options": [
+          "Reusing passwords",
+          "Sharing codes",
+          "Multi-factor authentication",
+          "Public passwords"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What is cloud computing?",
+        "options": [
+          "Remote computing resources",
+          "Weather forecasting only",
+          "A local hard drive",
+          "A display technology"
+        ],
+        "correct_index": 0
+      }
+    ]
+  },
+  {
+    "name": "Cisco (sample)",
+    "questions": [
+      {
+        "text": "What does CPU stand for?",
+        "options": [
+          "Central Processing Unit",
+          "Computer Personal Utility",
+          "Central Program User",
+          "Control Processing Unit"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "Which protocol secures web traffic?",
+        "options": [
+          "FTP",
+          "HTTP",
+          "HTTPS",
+          "SMTP"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "Which data structure follows FIFO?",
+        "options": [
+          "Stack",
+          "Queue",
+          "Tree",
+          "Graph"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "What is the purpose of DNS?",
+        "options": [
+          "Encrypt files",
+          "Resolve domain names",
+          "Store passwords",
+          "Compile code"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which is a relational database?",
+        "options": [
+          "PostgreSQL",
+          "Redis",
+          "HTML",
+          "Git"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "What does an API allow?",
+        "options": [
+          "Only store images",
+          "Connect software systems",
+          "Replace hardware",
+          "Design logos"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which language runs natively in a browser?",
+        "options": [
+          "C++",
+          "Java",
+          "JavaScript",
+          "Rust"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What does Git track?",
+        "options": [
+          "Network speed",
+          "Source code changes",
+          "CPU temperature",
+          "Screen size"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which practice improves account security?",
+        "options": [
+          "Reusing passwords",
+          "Sharing codes",
+          "Multi-factor authentication",
+          "Public passwords"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What is cloud computing?",
+        "options": [
+          "Remote computing resources",
+          "Weather forecasting only",
+          "A local hard drive",
+          "A display technology"
+        ],
+        "correct_index": 0
+      }
+    ]
+  },
+  {
+    "name": "Oracle (sample)",
+    "questions": [
+      {
+        "text": "What does CPU stand for?",
+        "options": [
+          "Central Processing Unit",
+          "Computer Personal Utility",
+          "Central Program User",
+          "Control Processing Unit"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "Which protocol secures web traffic?",
+        "options": [
+          "FTP",
+          "HTTP",
+          "HTTPS",
+          "SMTP"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "Which data structure follows FIFO?",
+        "options": [
+          "Stack",
+          "Queue",
+          "Tree",
+          "Graph"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "What is the purpose of DNS?",
+        "options": [
+          "Encrypt files",
+          "Resolve domain names",
+          "Store passwords",
+          "Compile code"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which is a relational database?",
+        "options": [
+          "PostgreSQL",
+          "Redis",
+          "HTML",
+          "Git"
+        ],
+        "correct_index": 0
+      },
+      {
+        "text": "What does an API allow?",
+        "options": [
+          "Only store images",
+          "Connect software systems",
+          "Replace hardware",
+          "Design logos"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which language runs natively in a browser?",
+        "options": [
+          "C++",
+          "Java",
+          "JavaScript",
+          "Rust"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What does Git track?",
+        "options": [
+          "Network speed",
+          "Source code changes",
+          "CPU temperature",
+          "Screen size"
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Which practice improves account security?",
+        "options": [
+          "Reusing passwords",
+          "Sharing codes",
+          "Multi-factor authentication",
+          "Public passwords"
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "What is cloud computing?",
+        "options": [
+          "Remote computing resources",
+          "Weather forecasting only",
+          "A local hard drive",
+          "A display technology"
+        ],
+        "correct_index": 0
+      }
+    ]
+  }
+]

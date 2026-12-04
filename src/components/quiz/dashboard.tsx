@@ -1,0 +1,533 @@
+import { useState, useEffect } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useSuspenseQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { QRCodeSVG } from "qrcode.react";
+import {
+  ArrowRight,
+  ArrowLeft,
+  Copy,
+  Check,
+  Clock3,
+  Users,
+  Layers,
+  Trophy,
+  Maximize2,
+  Play,
+  LockKeyhole,
+  Eye,
+  Shuffle,
+  LogOut,
+  Square,
+  ShieldCheck,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
+import { Header, Footer, Countdown, Rankings, ErrorNote } from "./shared";
+import { HostTools } from "./host-tools";
+import { lobbyQuery } from "@/lib/quiz-queries";
+import { getHost, unlockHost, lockHost, startSession, hostAction } from "@/lib/quiz.functions";
+export function Dashboard({ host = false }: { host?: boolean }) {
+  const { data } = useSuspenseQuery(lobbyQuery());
+  const session = data.value?.session ?? null;
+  const companies = data.value?.companies ?? [];
+  const [selected, setSelected] = useState("");
+  const [origin, setOrigin] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [joinCode, setJoinCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState("");
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const unlock = useServerFn(unlockHost),
+    start = useServerFn(startSession),
+    action = useServerFn(hostAction),
+    lock = useServerFn(lockHost);
+  const auth = useQuery({
+    queryKey: ["host"],
+    queryFn: () => getHost(),
+    enabled: host,
+    retry: false,
+  });
+  const unlocked = auth.data?.value?.unlocked;
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
+  const company = companies.find((c) => c.id === (selected || session?.companyId)) ?? companies[0];
+  const currentName = session?.companyName ?? company?.name ?? "Company round";
+  const cleanName = currentName.replace(" (sample)", "");
+  async function run(fn: () => Promise<{ error: string | null }>) {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fn();
+      setError(r.error);
+      await qc.invalidateQueries();
+    } catch {
+      setError("Unable to connect. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function doAction(a: "close" | "reveal" | "next" | "previous" | "leaderboard" | "winner") {
+    if (session) await run(() => action({ data: { code: session.code, action: a } }));
+  }
+  const revealed = session?.status === "revealing" && !session.showLeaderboard;
+  const question = session?.questions.find((q) => q.position === session.revealPosition);
+  return (
+    <div className="event-shell page-enter">
+      <Header host={host} />
+      <section className="lobby-heading">
+        <div>
+          <div className="eyebrow flex items-center gap-2">
+            <span className="live-dot" />
+            {host ? "HOST CONSOLE" : "THE COMPANY CHALLENGE"}
+          </div>
+          <h1>
+            {host
+              ? "Admin dashboard"
+              : revealed
+                ? "Let’s break it down."
+                : session?.showLeaderboard
+                  ? "The leaderboard."
+                  : "Your knowledge. Your moment."}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Six companies. Ten questions. One chance to stand out.
+          </p>
+        </div>
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="rounded-full border border-border px-3 py-2">
+            {session?.status === "open"
+              ? "ROUND IN PROGRESS"
+              : session?.status === "closed"
+                ? "ROUND CLOSED"
+                : session?.status === "revealing"
+                  ? "ANSWER REVEAL"
+                  : "READY WHEN YOU ARE"}
+          </span>
+          <span className="hidden sm:block">IT CLUB / 2026</span>
+        </div>
+      </section>
+      <ErrorNote message={data.error || error} />
+      {host && unlocked && (
+        <div className="mb-6 flex flex-wrap items-end gap-4 border-b border-border pb-6">
+          <div className="w-full sm:w-72">
+            <label className="mb-2 block text-sm text-muted-foreground" htmlFor="company-picker">
+              Company
+            </label>
+            <Select
+              value={company?.id ?? ""}
+              onValueChange={setSelected}
+              disabled={busy}
+            >
+              <SelectTrigger id="company-picker">
+                <SelectValue placeholder="Select company" />
+              </SelectTrigger>
+              <SelectContent>
+                {companies.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name.replace(" (sample)", "")}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="text-sm text-success pb-2">
+            <Check className="mr-2 inline size-4" />
+            {company?.questionCount ?? 0} questions ready · 15 minutes
+          </div>
+        </div>
+      )}
+      {host && !unlocked ? (
+        <form
+          className="side-section mb-6 mx-auto max-w-md"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => unlock({ data: { password } }));
+          }}
+        >
+          <div className="mb-5 flex items-center gap-3">
+            <LockKeyhole className="text-primary" />
+            <h2 className="display text-xl">Host access</h2>
+          </div>
+          <label htmlFor="host-password" className="text-sm text-muted-foreground">
+            Admin password
+          </label>
+          <Input
+            id="host-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="my-3"
+            required
+            maxLength={256}
+          />
+          <Button className="w-full" disabled={busy}>
+            Unlock console <ArrowRight />
+          </Button>
+        </form>
+      ) : null}
+      <div className="lobby-grid">
+        <section className="join-stage">
+          <div className="stage-top">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-md bg-primary/10 display text-lg font-bold text-primary">
+                {cleanName.slice(0, 1)}
+              </span>
+              <div>
+                <div className="font-semibold">{cleanName}</div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {currentName.includes("(sample)") ? "SAMPLE ROUND · " : ""}10 questions · 15
+                  minutes
+                </div>
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Enter full screen"
+              title="Full screen"
+              onClick={() => {
+                if (document.fullscreenElement) void document.exitFullscreen();
+                else
+                  void document.documentElement
+                    .requestFullscreen()
+                    .catch(() => setError("Full screen is unavailable in this preview."));
+              }}
+            >
+              <Maximize2 />
+            </Button>
+          </div>
+          {revealed && question ? (
+            <div className="p-8 sm:p-10">
+              <div className="eyebrow text-primary">QUESTION {question.position} / 10</div>
+              <h2 className="my-6 text-2xl sm:text-3xl font-semibold">{question.text}</h2>
+              <div className="grid gap-3">
+                {question.options.map((o, i) => (
+                  <div
+                    key={o}
+                    className={`flex items-center gap-4 rounded-md border p-4 ${i === question.correctIndex ? "border-success bg-success/10 text-success" : "border-border text-muted-foreground"}`}
+                  >
+                    <span className="option-letter">{"ABCD"[i]}</span>
+                    {o}
+                    {i === question.correctIndex && <Check className="ml-auto size-5" />}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : session?.showLeaderboard ? (
+            <div className="p-8">
+              <div className="eyebrow text-gold mb-4">TOP 10 · {cleanName}</div>
+              <Rankings leaders={session.leaders} winnerId={session.winnerId} />
+            </div>
+          ) : (
+            <div className="join-main">
+              <h2 className="display text-2xl font-semibold">
+                {session?.status === "open"
+                  ? "You’re up. Join the round."
+                  : session?.status === "closed"
+                    ? "Pencils down. Time’s up."
+                    : "The next round is yours."}
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {session?.status === "open"
+                  ? "Scan the code and bring your A-game."
+                  : session?.status === "closed"
+                    ? "Stay tuned for the answers and final rankings."
+                    : "Take your seat. The host will open the round shortly."}
+              </p>
+              <div className="qr-wrap">
+                {session && origin ? (
+                  <QRCodeSVG value={`${origin}/join/${session.code}`} size={164} />
+                ) : (
+                  <div className="flex h-41 w-41 items-center justify-center">
+                    <img src="/favicon.png" className="h-24 w-24" alt="IT Club round waiting" />
+                  </div>
+                )}
+              </div>
+              <div className="eyebrow">
+                {session ? "OR ENTER THE JOIN CODE" : "WAITING FOR THE HOST"}
+              </div>
+              <div className="join-code">
+                {(session?.code ?? "------").split("").map((c, i) => (
+                  <span key={i} className="code-digit">
+                    {c}
+                  </span>
+                ))}
+              </div>
+              {session ? (
+                <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                  <span className="max-w-60 truncate">
+                    {origin.replace(/^https?:\/\//, "")}/join/{session.code}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Copy join link"
+                    onClick={() => {
+                      void navigator.clipboard
+                        .writeText(`${origin}/join/${session.code}`)
+                        .then(() => {
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 2000);
+                        })
+                        .catch(() => setError("Could not copy. Select the join link instead."));
+                    }}
+                  >
+                    {copied ? <Check /> : <Copy />}
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  A new challenge is just around the corner.
+                </p>
+              )}
+              {session?.status === "open" && (
+                <Button asChild className="mt-3">
+                  <Link to="/join/$code" params={{ code: session.code }}>
+                    Join this round <ArrowRight />
+                  </Link>
+                </Button>
+              )}
+            </div>
+          )}
+          <div className="stage-bottom">
+            <div>
+              <div className="mb-2 flex justify-center gap-2 text-xs text-muted-foreground">
+                <Clock3 className="size-3.5" />
+                TIME REMAINING
+              </div>
+              <div className="metric text-primary">
+                <Countdown session={session} />
+              </div>
+            </div>
+            <div>
+              <div className="mb-2 flex justify-center gap-2 text-xs text-muted-foreground">
+                <Users className="size-3.5" />
+                PLAYERS JOINED
+              </div>
+              <div className="metric">
+                {session?.playerCount ?? 0}
+                <span className="text-xs ml-2 font-normal text-success">ready</span>
+              </div>
+            </div>
+            <div>
+              <div className="mb-2 flex justify-center gap-2 text-xs text-muted-foreground">
+                <Layers className="size-3.5" />
+                QUESTIONS
+              </div>
+              <div className="metric">
+                10<span className="text-xs ml-2 text-muted-foreground font-normal">MCQs</span>
+              </div>
+            </div>
+          </div>
+        </section>
+        <aside className="flex flex-col gap-5">
+          <section className={`side-section ${host && unlocked ? "order-2" : ""}`}>
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Trophy className="size-4 text-gold" />
+                Live leaderboard
+              </h2>
+              <span className="flex items-center gap-2 text-xs text-success">
+                <span className="live-dot" />
+                LIVE
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              A little friendly competition never hurt.
+            </p>
+            <Rankings leaders={session?.leaders ?? []} />
+            {session && (
+              <Button asChild variant="ghost" className="mt-2 w-full text-muted-foreground">
+                <Link to="/leaderboard/$code" params={{ code: session.code }}>
+                  View all rankings <ArrowRight />
+                </Link>
+              </Button>
+            )}
+          </section>
+          <section className={`side-section ${host && unlocked ? "order-1" : ""}`}>
+            <div className="eyebrow mb-4">
+              {host && unlocked ? "ROUND CONTROLS" : "GOT A JOIN CODE?"}
+            </div>
+            {host && unlocked ? (
+              <div className="grid gap-3">
+                <Button
+                  disabled={busy || !company}
+                  onClick={() => {
+                    if (
+                      session?.status === "open" &&
+                      !confirm("A round is running. Close it and start this one instead?")
+                    )
+                      return;
+                    if (company) void run(() => start({ data: { companyId: company.id } }));
+                  }}
+                >
+                  <Play />
+                  Start {company?.name.replace(" (sample)", "")} round
+                </Button>
+                {session?.status === "open" && (
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm("Close this round now? Remaining answers will not be accepted."))
+                        void doAction("close");
+                    }}
+                  >
+                    <Square />
+                    Close round
+                  </Button>
+                )}
+                {session && session.status !== "open" && (
+                  <p className="text-xs text-muted-foreground">
+                    You can start any company again at any time; a new code is created.
+                  </p>
+                )}
+                {session?.status === "closed" && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => void doAction("reveal")}
+                    disabled={busy}
+                  >
+                    <Eye />
+                    Reveal answers
+                  </Button>
+                )}
+                {session?.status === "revealing" && (
+                  <>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        title="Previous question"
+                        aria-label="Previous question"
+                        disabled={busy || session.revealPosition === 1}
+                        onClick={() => void doAction("previous")}
+                      >
+                        <ArrowLeft />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="flex-1"
+                        disabled={busy || session.revealPosition === 10}
+                        onClick={() => void doAction("next")}
+                      >
+                        Next answer <ArrowRight />
+                      </Button>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      onClick={() => void doAction("leaderboard")}
+                      disabled={busy}
+                    >
+                      <Trophy />
+                      Show Top 10
+                    </Button>
+                    <Button
+                      onClick={() => void doAction("winner")}
+                      disabled={busy || !session.leaders.length}
+                    >
+                      <Shuffle />
+                      Random winner from Top 10
+                    </Button>
+                  </>
+                )}
+                <Button variant="ghost" onClick={() => void run(() => lock())}>
+                  <LogOut />
+                  Lock console
+                </Button>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const c = joinCode.trim().toUpperCase();
+                  if (!/^[A-Z0-9]{6}$/.test(c)) {
+                    setError("Enter a six-character join code.");
+                    return;
+                  }
+                  void navigate({ to: "/join/$code", params: { code: c } });
+                }}
+              >
+                <div className="flex gap-2">
+                  <Input
+                    aria-label="Join code"
+                    placeholder="Enter code"
+                    value={joinCode}
+                    maxLength={6}
+                    onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                    className="display tracking-widest"
+                  />
+                  <Button type="submit" size="icon" aria-label="Join with code">
+                    <ArrowRight />
+                  </Button>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Your name is your ticket. No account needed.
+                </p>
+              </form>
+            )}
+          </section>
+          <div className="order-3 flex items-center gap-3 px-1 text-xs text-muted-foreground">
+            <ShieldCheck className="size-4 text-success" />
+            <span>Fair play. Every answer counts once.</span>
+          </div>
+        </aside>
+      </div>
+      <section className="rounds-section">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="display text-lg font-semibold">
+            The lineup
+            <span className="ml-3 text-sm text-muted-foreground font-normal">6 company rounds</span>
+          </h2>
+          <span className="eyebrow">
+            {companies.some((c) => c.name.includes("(sample)"))
+              ? "SAMPLE EVENT LINEUP"
+              : "ONE ROUND. ONE COMPANY."}
+          </span>
+        </div>
+        <div className="round-grid">
+          {companies.map((c, i) => (
+            <Button
+              key={c.id}
+              variant="ghost"
+              className="round-card"
+              data-selected={c.id === (selected || session?.companyId || companies[0]?.id)}
+              disabled={!host || !unlocked}
+              onClick={() => setSelected(c.id)}
+            >
+              <div className="flex w-full items-center justify-between">
+                <span className="eyebrow">ROUND {String(i + 1).padStart(2, "0")}</span>
+                {session?.companyId === c.id && <span className="live-dot" />}
+              </div>
+              <span className="company-mark mt-3">{c.name.replace(" (sample)", "")}</span>
+              <span className="text-xs text-muted-foreground">
+                {c.questionCount} questions <span className="mx-1">·</span> 15 min
+              </span>
+            </Button>
+          ))}
+        </div>
+      </section>
+      {host && unlocked && company && (
+        <HostTools
+          companyId={company.id}
+          companyName={company.name.replace(" (sample)", "")}
+          questions={(auth.data?.value?.questions ?? []).filter((q) => q.companyId === company.id)}
+          sessionCode={session?.code ?? null}
+        />
+      )}
+      <Footer />
+    </div>
+  );
+}

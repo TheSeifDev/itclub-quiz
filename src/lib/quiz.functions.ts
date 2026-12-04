@@ -1,0 +1,240 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import type { NeonBatchResult } from "./neon.server";
+import { answerSchema, codeSchema, nameSchema } from "./quiz-rules";
+import {
+  identity,
+  requireAdmin,
+  matches,
+  safe,
+  companies,
+  sessionView,
+  playerId,
+  neonQuery,
+  neonExecute,
+} from "./quiz.server";
+const codeInput = z.object({ code: codeSchema });
+export const getLobby = createServerFn({ method: "GET" }).handler(() =>
+  safe(async () => ({ companies: await companies(), session: await sessionView() })),
+);
+export const getSession = createServerFn({ method: "GET" })
+  .inputValidator((d) => codeInput.parse(d))
+  .handler(({ data }) => safe(() => sessionView(data.code)));
+export const getHost = createServerFn({ method: "GET" }).handler(() =>
+  safe(async () => {
+    const s = await identity();
+    if (!s.data.admin) return { unlocked: false, questions: [] };
+    const { rows } = await neonQuery(
+      "select id,company_id,text,options,position,correct_index from questions order by company_id,position limit 60",
+    );
+    return {
+      unlocked: true,
+      questions: rows.map((q) => ({
+        id: String(q["id"]),
+        companyId: String(q["company_id"]),
+        text: String(q["text"]),
+        options: q["options"] as string[],
+        position: Number(q["position"]),
+        correctIndex: Number(q["correct_index"]),
+      })),
+    };
+  }),
+);
+export const unlockHost = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ password: z.string().min(1).max(256) }).parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      const expected = process.env["ADMIN_PASSWORD"];
+      if (!expected) throw new Error("Host password has not been configured.");
+      if (!matches(data.password, expected)) throw new Error("Incorrect password.");
+      const s = await identity();
+      await s.update({ admin: true });
+      return true;
+    }),
+  );
+export const lockHost = createServerFn({ method: "POST" }).handler(() =>
+  safe(async () => {
+    const s = await identity();
+    await s.update({ admin: false });
+    return true;
+  }),
+);
+export const startSession = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ companyId: z.string().uuid() }).parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      await requireAdmin();
+      const count = await neonQuery("select count(*) as n from questions where company_id=$1", [
+        data.companyId,
+      ]);
+      if (Number(count.rows[0]?.["n"]) !== 10)
+        throw new Error("This company needs exactly 10 questions.");
+      const code = Array.from(
+        crypto.getRandomValues(new Uint8Array(6)),
+        (n) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32],
+      ).join("");
+      const { results } = await neonExecute<NeonBatchResult>([
+        {
+          query:
+            "update sessions set status='closed',ends_at=least(coalesce(ends_at,now()),now()) where status='open'",
+        },
+        {
+          query:
+            "insert into sessions(company_id,code,status,started_at,ends_at) values($1,$2,'open',now(),now()+interval '15 minutes') returning code",
+          params: [data.companyId, code],
+        },
+      ]);
+      return String(results[1]?.rows[0]?.["code"]);
+    }),
+  );
+export const hostAction = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        code: codeSchema,
+        action: z.enum(["close", "reveal", "next", "previous", "leaderboard", "winner"]),
+      })
+      .parse(d),
+  )
+  .handler(({ data }) =>
+    safe(async () => {
+      await requireAdmin();
+      const view = await sessionView(data.code);
+      if (!view) throw new Error("Session not found.");
+      if (data.action === "close")
+        await neonExecute(
+          "update sessions set status='closed',ends_at=least(ends_at,now()) where code=$1 and status='open'",
+          [data.code],
+        );
+      else if (data.action === "reveal") {
+        if (view.status === "open") throw new Error("Close the round before revealing answers.");
+        await neonExecute(
+          "update sessions set status='revealing',reveal_position=1,show_leaderboard=false where code=$1",
+          [data.code],
+        );
+      } else {
+        if (view.status !== "revealing") throw new Error("Reveal the answers first.");
+        const statements = {
+          next: "update sessions set reveal_position=least(10,reveal_position+1),show_leaderboard=false where code=$1",
+          previous:
+            "update sessions set reveal_position=greatest(1,reveal_position-1),show_leaderboard=false where code=$1",
+          leaderboard: "update sessions set show_leaderboard=true where code=$1",
+          winner:
+            "update sessions set winner_id=(select id from (select id from players where session_id=sessions.id order by score desc,started_at,id limit 10) top_players order by random() limit 1),show_leaderboard=true where code=$1",
+        };
+        await neonExecute(statements[data.action], [data.code]);
+      }
+      return true;
+    }),
+  );
+export const joinSession = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ code: codeSchema, name: nameSchema }).parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      const cookie = await identity();
+      const existing = cookie.data.players?.[data.code];
+      if (existing) return existing;
+      const { rows } = await neonExecute(
+        "insert into players(session_id,name) select id,$2 from sessions where code=$1 and status='open' and now()<ends_at on conflict do nothing returning id",
+        [data.code, data.name],
+      );
+      const id = rows[0]?.["id"];
+      if (!id) throw new Error("That name is taken, or this round has closed.");
+      await cookie.update({ players: { ...cookie.data.players, [data.code]: String(id) } });
+      return String(id);
+    }),
+  );
+export const getPlay = createServerFn({ method: "GET" })
+  .inputValidator((d) => codeInput.parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      const id = await playerId(data.code);
+      const view = await sessionView(data.code);
+      if (!view) throw new Error("Session not found.");
+      const { rows } = await neonQuery(
+        "select q.id,q.text,q.options,q.position,a.choice from questions q left join answers a on a.question_id=q.id and a.player_id=$2 where q.company_id=$1 order by q.position limit 10",
+        [view.companyId, id],
+      );
+      const player = await neonQuery(
+        "select p.name,p.score,(select count(*)+1 from players other where other.session_id=p.session_id and (other.score>p.score or (other.score=p.score and (other.started_at,other.id)<(p.started_at,p.id)))) as rank from players p where p.id=$1",
+        [id],
+      );
+      return {
+        session: view,
+        player: {
+          id,
+          name: String(player.rows[0]?.["name"]),
+          score: Number(player.rows[0]?.["score"]),
+          rank: Number(player.rows[0]?.["rank"]),
+        },
+        questions: rows.map((q) => ({
+          id: String(q["id"]),
+          text: String(q["text"]),
+          options: q["options"] as string[],
+          position: Number(q["position"]),
+          choice: q["choice"] === null ? null : Number(q["choice"]),
+        })),
+      };
+    }),
+  );
+export const submitAnswer = createServerFn({ method: "POST" })
+  .inputValidator((d) => answerSchema.parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      const id = await playerId(data.code);
+      await neonExecute("select submit_quiz_answer($1,$2,$3)", [id, data.questionId, data.choice]);
+      return true;
+    }),
+  );
+export const updateQuestion = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        text: z.string().trim().min(1).max(500),
+        options: z.array(z.string().trim().min(1).max(200)).length(4),
+        correctIndex: z.number().int().min(0).max(3),
+      })
+      .parse(d),
+  )
+  .handler(({ data }) =>
+    safe(async () => {
+      await requireAdmin();
+      const { rowCount } = await neonExecute(
+        "update questions set text=$2,options=$3::jsonb,correct_index=$4 where id=$1",
+        [data.id, data.text, JSON.stringify(data.options), data.correctIndex],
+      );
+      if (!rowCount) throw new Error("Question not found.");
+      return true;
+    }),
+  );
+export const getHostPlayers = createServerFn({ method: "GET" })
+  .inputValidator((d) => codeInput.parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      await requireAdmin();
+      const { rows } = await neonQuery(
+        "select p.id,p.name,p.score,(select count(*) from answers a where a.player_id=p.id) as answered from players p join sessions s on s.id=p.session_id where s.code=$1 order by p.score desc,p.started_at,p.id limit 500",
+        [data.code],
+      );
+      return rows.map((r) => ({
+        id: String(r["id"]),
+        name: String(r["name"]),
+        score: Number(r["score"]),
+        answered: Number(r["answered"]),
+      }));
+    }),
+  );
+export const removePlayer = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ playerId: z.string().uuid() }).parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      await requireAdmin();
+      await neonExecute([
+        { query: "update sessions set winner_id=null where winner_id=$1", params: [data.playerId] },
+        { query: "delete from answers where player_id=$1", params: [data.playerId] },
+        { query: "delete from players where id=$1", params: [data.playerId] },
+      ]);
+      return true;
+    }),
+  );
