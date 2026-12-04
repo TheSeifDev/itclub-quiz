@@ -17,6 +17,24 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
+const MAX_REQUEST_BYTES = 64 * 1024;
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+const requestIntegrityMiddleware = createMiddleware().server(async ({ request, next }) => {
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
+    return new Response("Payload too large.", { status: 413 });
+  }
+  const url = new URL(request.url);
+  if (url.pathname.startsWith("/_serverFn/") && MUTATING_METHODS.has(request.method.toUpperCase())) {
+    const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+    if (!contentType.startsWith("application/json")) {
+      return new Response("Unsupported media type.", { status: 415 });
+    }
+  }
+  return next();
+});
+
 // Start installs this automatically when src/start.ts is absent; defining the
 // file opts out, so re-add it explicitly to keep server functions protected
 // from cross-site requests.
@@ -31,5 +49,5 @@ const csrfMiddleware = createCsrfMiddleware({
 // user-managed Supabase project is connected, no middleware here sets Authorization, and the
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, requestIntegrityMiddleware, csrfMiddleware],
 }));

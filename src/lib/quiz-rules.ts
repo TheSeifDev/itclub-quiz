@@ -7,14 +7,17 @@ export const codeSchema = z
   .trim()
   .toUpperCase()
   .regex(/^[A-Z0-9]{6}$/);
+const INVISIBLE_OR_CONTROL =
+  /[\u0000-\u001F\u007F\u00AD\u034F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
+
 export const nameSchema = z
   .string()
-  .trim()
-  .transform((s) => s.replace(/[\u0000-\u001F\u007F]/g, ""))
+  .transform((s) => s.normalize("NFKC").replace(INVISIBLE_OR_CONTROL, "").trim())
   .refine(
     (s) => !/[<>]/.test(s) && !/(?:javascript:|on\w+\s*=)/i.test(s),
     "Invalid characters in name",
   )
+  .refine((s) => s.length === 0 || /[\p{L}\p{N}]/u.test(s), "Name must include a letter or number")
   .pipe(z.string().min(1, "Enter your name").max(24, "Use 24 characters or fewer"));
 export const answerSchema = z
   .object({

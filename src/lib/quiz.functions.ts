@@ -56,12 +56,39 @@ function consumeRateLimit(bucketKey: string, limit: number, windowMs: number, me
   checkRateLimit(bucketKey, limit, windowMs, message);
   recordRateHit(bucketKey, windowMs);
 }
+const PUBLIC_CACHE_TTL_MS = 2000;
+type CacheEntry<T> = { value: T; expiresAt: number };
+let lobbyCache: CacheEntry<{ companies: Awaited<ReturnType<typeof companies>>; session: Awaited<ReturnType<typeof sessionView>> }> | null = null;
+const sessionCache = new Map<string, CacheEntry<Awaited<ReturnType<typeof sessionView>>>>();
+
+function invalidatePublicCache(code?: string) {
+  lobbyCache = null;
+  if (code) sessionCache.delete(code);
+  else sessionCache.clear();
+}
+
 export const getLobby = createServerFn({ method: "GET" }).handler(() =>
-  safe(async () => ({ companies: await companies(), session: await sessionView() })),
+  safe(async () => {
+    const now = Date.now();
+    if (lobbyCache && lobbyCache.expiresAt > now) return lobbyCache.value;
+    const value = { companies: await companies(), session: await sessionView() };
+    lobbyCache = { value, expiresAt: now + PUBLIC_CACHE_TTL_MS };
+    return value;
+  }),
 );
 export const getSession = createServerFn({ method: "GET" })
   .inputValidator((d) => codeInput.parse(d))
-  .handler(({ data }) => safe(() => sessionView(data.code)));
+  .handler(({ data }) =>
+    safe(async () => {
+      const now = Date.now();
+      const cached = sessionCache.get(data.code);
+      if (cached && cached.expiresAt > now) return cached.value;
+      const value = await sessionView(data.code);
+      if (sessionCache.size > 200) sessionCache.clear();
+      sessionCache.set(data.code, { value, expiresAt: now + PUBLIC_CACHE_TTL_MS });
+      return value;
+    }),
+  );
 export const getHost = createServerFn({ method: "GET" }).handler(() =>
   safe(async () => {
     const s = await identity();
@@ -170,6 +197,7 @@ export const startSession = createServerFn({ method: "POST" })
           params: [data.companyId, code],
         },
       ]);
+      invalidatePublicCache();
       return String(results[1]?.rows[0]?.["code"]);
     }),
   );
@@ -188,29 +216,34 @@ export const hostAction = createServerFn({ method: "POST" })
       await requireAdmin();
       const view = await sessionView(data.code);
       if (!view) throw new PublicError("Session not found.");
-      if (data.action === "close")
-        await neonExecute(
+      if (data.action === "close") {
+        const { rowCount } = await neonExecute(
           "update sessions set status='closed',ends_at=least(ends_at,now()) where code=$1 and status='open'",
           [data.code],
         );
-      else if (data.action === "reveal") {
+        if (!rowCount) throw new PublicError("Round is not open.");
+      } else if (data.action === "reveal") {
         if (view.status === "open") throw new PublicError("Close the round before revealing answers.");
-        await neonExecute(
-          "update sessions set status='revealing',reveal_position=1,show_leaderboard=false where code=$1",
+        const { rowCount } = await neonExecute(
+          "update sessions set status='revealing',reveal_position=1,show_leaderboard=false where code=$1 and status='closed'",
           [data.code],
         );
+        if (!rowCount) throw new PublicError("Close the round before revealing answers.");
       } else {
         if (view.status !== "revealing") throw new PublicError("Reveal the answers first.");
         const statements = {
-          next: "update sessions set reveal_position=least(10,reveal_position+1),show_leaderboard=false where code=$1",
+          next: "update sessions set reveal_position=least(10,reveal_position+1),show_leaderboard=false where code=$1 and status='revealing'",
           previous:
-            "update sessions set reveal_position=greatest(1,reveal_position-1),show_leaderboard=false where code=$1",
-          leaderboard: "update sessions set show_leaderboard=true where code=$1",
+            "update sessions set reveal_position=greatest(1,reveal_position-1),show_leaderboard=false where code=$1 and status='revealing'",
+          leaderboard:
+            "update sessions set show_leaderboard=true where code=$1 and status='revealing'",
           winner:
-            "update sessions set winner_id=(select id from (select id from players where session_id=sessions.id order by score desc,started_at,id limit 10) top_players order by random() limit 1),show_leaderboard=true where code=$1",
+            "update sessions set winner_id=(select id from (select id from players where session_id=sessions.id order by score desc,started_at,id limit 10) top_players order by random() limit 1),show_leaderboard=true where code=$1 and status='revealing'",
         };
-        await neonExecute(statements[data.action], [data.code]);
+        const { rowCount } = await neonExecute(statements[data.action], [data.code]);
+        if (!rowCount) throw new PublicError("Reveal the answers first.");
       }
+      invalidatePublicCache(data.code);
       return true;
     }),
   );
@@ -234,6 +267,7 @@ export const joinSession = createServerFn({ method: "POST" })
       const id = rows[0]?.["id"];
       if (!id) throw new PublicError("That name is taken, or this round has closed.");
       await cookie.update({ players: { ...cookie.data.players, [data.code]: String(id) } });
+      invalidatePublicCache(data.code);
       return String(id);
     }),
   );
@@ -323,6 +357,7 @@ export const updateQuestion = createServerFn({ method: "POST" })
         [data.id, data.text, JSON.stringify(data.options), data.correctIndex],
       );
       if (!rowCount) throw new PublicError("Question not found.");
+      invalidatePublicCache();
       return true;
     }),
   );
@@ -353,6 +388,7 @@ export const removePlayer = createServerFn({ method: "POST" })
         { query: "delete from answers where player_id=$1", params: [data.playerId] },
         { query: "delete from players where id=$1", params: [data.playerId] },
       ]);
+      invalidatePublicCache();
       return true;
     }),
   );
