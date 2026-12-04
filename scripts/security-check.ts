@@ -131,14 +131,39 @@ async function main() {
     assert(fns[name], `Missing serverFn id for ${name}`);
   }
 
-  // 1. Security headers + SSR view-source check on / and /event
+  // 1. Security headers + frame-ancestors 'none' + SSR view-source check
   const rootRes = await fetch(`${BASE_URL}/`);
   assert.equal(rootRes.headers.get("x-content-type-options"), "nosniff", "Missing nosniff header");
-  assert(rootRes.headers.get("content-security-policy"), "Missing CSP header");
+  const csp = rootRes.headers.get("content-security-policy") ?? "";
+  assert(csp.includes("frame-ancestors 'none'"), "CSP must include frame-ancestors 'none'");
   assert(rootRes.headers.get("referrer-policy"), "Missing Referrer-Policy header");
   await assertCleanSsrHtml("/");
   await assertCleanSsrHtml("/event");
-  console.log("PASS: Security headers present & SSR HTML clean on / and /event");
+  console.log("PASS: Security headers (frame-ancestors 'none') present & SSR HTML clean");
+
+  // 1b. Invalid $code params return 404 (not 500 or raw Zod error) on all three routes
+  for (const route of ["/join/invalid!", "/leaderboard/123", "/play/BADCODE99"]) {
+    const r = await fetch(`${BASE_URL}${route}`);
+    assert.equal(r.status, 404, `Expected 404 for ${route}, got ${r.status}`);
+    const txt = await r.text();
+    assert(!txt.includes("ZodError"), `Raw ZodError leaked at ${route}`);
+  }
+  console.log("PASS: Invalid $code params return 404 cleanly on /join, /leaderboard, /play");
+
+  // 2. Malformed JSON body returns 400 with generic message
+  const malformedRes = await fetch(`${BASE_URL}/_serverFn/${fns["joinSession"]!}`, {
+    method: "POST",
+    headers: {
+      origin: BASE_URL,
+      referer: `${BASE_URL}/`,
+      "content-type": "application/json",
+    },
+    body: "{not valid json",
+  });
+  assert.equal(malformedRes.status, 400, `Expected 400 for malformed JSON, got ${malformedRes.status}`);
+  const malformedBody = (await malformedRes.json()) as { error?: string };
+  assert.equal(malformedBody.error, "Invalid request body.");
+  console.log("PASS: Malformed JSON body returns 400 with generic message");
 
   // 2. Forged Origin header on mutating POST call rejected by CSRF middleware
   const forgedOrigin = await callFn(
@@ -276,7 +301,15 @@ async function main() {
     assert(dupJoin.body.error, "Duplicate name must be rejected");
     console.log("PASS: Duplicate player name rejected");
 
-    // Public endpoints must return empty leaders/globalLeaders before host releases them
+    // Public getSession must have public CDN Cache-Control and NO Set-Cookie, and hide rankings before release
+    const pubSessionRes = await fetch(
+      `${BASE_URL}/_serverFn/${fns["getSession"]!}?payload=${encodeURIComponent(JSON.stringify({ data: { code } }))}`,
+      { headers: { origin: BASE_URL, referer: `${BASE_URL}/` } },
+    );
+    const pubCache = pubSessionRes.headers.get("cache-control") ?? "";
+    assert(pubCache.includes("s-maxage=2"), `Expected s-maxage=2 on getSession, got: ${pubCache}`);
+    assert(!pubSessionRes.headers.get("set-cookie"), "Public getSession must not emit Set-Cookie");
+
     const preReleaseSession = await callFn<{ leaders: unknown[]; globalLeaders: unknown[]; leaderboardReleased: boolean }>(
       fns["getSession"]!,
       "GET",
@@ -284,7 +317,7 @@ async function main() {
     );
     assert.equal(preReleaseSession.body.value?.leaderboardReleased, false);
     assert.equal(preReleaseSession.body.value?.leaders.length, 0, "Public getSession leaked leaders before release");
-    console.log("PASS: Public getSession hides rankings before release");
+    console.log("PASS: Public getSession has s-maxage=2, no Set-Cookie, and hides rankings before release");
 
     // Token from this session cannot act on another session code
     const otherCode = code === "ZZZZZ9" ? "ZZZZZ8" : "ZZZZZ9";
@@ -299,18 +332,26 @@ async function main() {
     assert(crossSessionSubmit.body.error, "Cross-session submitAnswer must fail");
     console.log("PASS: Cross-session token rejected");
 
-    // Fetching questions during open session never contains correct_index
-    const play = await callFn<{ questions: Record<string, unknown>[] }>(
+    // Fetching questions during open session never contains correct_index, and getPlay is private, no-store
+    const playRes = await fetch(
+      `${BASE_URL}/_serverFn/${fns["getPlay"]!}?payload=${encodeURIComponent(JSON.stringify({ data: { code } }))}`,
+      { headers: { origin: BASE_URL, referer: `${BASE_URL}/`, cookie: playerJar.header() } },
+    );
+    const playCache = playRes.headers.get("cache-control") ?? "";
+    assert(playCache.includes("private") && playCache.includes("no-store"), `Expected private, no-store on getPlay, got: ${playCache}`);
+
+    const play = await callFn<{ player: { id: string; name: string }; questions: Record<string, unknown>[] }>(
       fns["getPlay"]!,
       "GET",
       { code },
       playerJar,
     );
+    assert.equal(play.body.value?.player.name, playerName);
     const playJson = JSON.stringify(play.body);
     assert(!playJson.includes("correctIndex") && !playJson.includes("correct_index"), "Answer key leaked in getPlay");
     const qId = String(play.body.value?.questions[0]?.["id"]);
     assert(qId, "Missing first question id");
-    console.log("PASS: No correct_index leaked in getPlay");
+    console.log("PASS: getPlay is private/no-store, isolated per player, and leaks no correct_index");
 
     // 20 parallel duplicate answers for the same question -> exactly 1 succeeds, returning only { isCorrect, points }!
     const parallel = await Promise.all(

@@ -3,9 +3,11 @@ import {
   SESSION_SECONDS,
   QUESTION_COUNT,
   POLL_MS,
+  HOST_POLL_MS,
   pointsForAnswer,
   canAnswer,
   answerSchema,
+  codeSchema,
   nameSchema,
   normalizeNameKey,
 } from "@/lib/quiz-rules";
@@ -13,9 +15,9 @@ import {
 describe("Event rules", () => {
   it("allows a fifteen minute round", () => expect(SESSION_SECONDS).toBe(900));
   it("has ten questions per round", () => expect(QUESTION_COUNT).toBe(10));
-  it("polls between three and five seconds", () => {
-    expect(POLL_MS).toBeGreaterThanOrEqual(3000);
-    expect(POLL_MS).toBeLessThanOrEqual(5000);
+  it("polls players at 5s and host at 3s", () => {
+    expect(POLL_MS).toBe(5000);
+    expect(HOST_POLL_MS).toBe(3000);
   });
   it("awards 1000 for an immediate correct answer", () =>
     expect(pointsForAnswer(true, 0)).toBe(1000));
@@ -39,6 +41,18 @@ describe("Event rules", () => {
     expect(nameSchema.safeParse("<script>alert(1)</script>").success).toBe(false);
     expect(nameSchema.safeParse("🔥🔥🔥").success).toBe(false);
     expect(nameSchema.safeParse("A".repeat(25)).success).toBe(false);
+  });
+  it("strips bidi control characters (U+202A-U+202E, U+2066-U+2069) before storage", () => {
+    const dirty = "\u202A\u202E\u2066سيف\u2069 \u202Bطارق\u202C";
+    const cleaned = nameSchema.parse(dirty);
+    expect(cleaned).toBe("سيف طارق");
+    expect(/[\u202A-\u202E\u2066-\u2069]/.test(cleaned)).toBe(false);
+  });
+  it("rejects invalid session codes", () => {
+    expect(codeSchema.safeParse("ABC12").success).toBe(false);
+    expect(codeSchema.safeParse("ABC1234").success).toBe(false);
+    expect(codeSchema.safeParse("<script>").success).toBe(false);
+    expect(codeSchema.safeParse("ABC234").success).toBe(true);
   });
   it("rejects unknown extra fields on answer payloads", () =>
     expect(

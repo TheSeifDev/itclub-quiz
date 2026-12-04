@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeader } from "@tanstack/react-start/server";
+import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type { NeonBatchResult } from "./neon.server";
 import { verifyAdminPassword } from "./admin-password.server";
@@ -59,37 +59,20 @@ function consumeRateLimit(bucketKey: string, limit: number, windowMs: number, me
   checkRateLimit(bucketKey, limit, windowMs, message);
   recordRateHit(bucketKey, windowMs);
 }
-const PUBLIC_CACHE_TTL_MS = 2000;
-type CacheEntry<T> = { value: T; expiresAt: number };
-let lobbyCache: CacheEntry<{ companies: Awaited<ReturnType<typeof companies>>; session: Awaited<ReturnType<typeof sessionView>> }> | null = null;
-const sessionCache = new Map<string, CacheEntry<Awaited<ReturnType<typeof sessionView>>>>();
-
-function invalidatePublicCache(code?: string) {
-  lobbyCache = null;
-  if (code) sessionCache.delete(code);
-  else sessionCache.clear();
-}
+const PUBLIC_CACHE_HEADER = "public, s-maxage=2, stale-while-revalidate=5";
 
 export const getLobby = createServerFn({ method: "GET" }).handler(() =>
   safe(async () => {
-    const now = Date.now();
-    if (lobbyCache && lobbyCache.expiresAt > now) return lobbyCache.value;
-    const value = { companies: await companies(), session: await sessionView() };
-    lobbyCache = { value, expiresAt: now + PUBLIC_CACHE_TTL_MS };
-    return value;
+    setResponseHeader("Cache-Control", PUBLIC_CACHE_HEADER);
+    return { companies: await companies(), session: await sessionView() };
   }),
 );
 export const getSession = createServerFn({ method: "GET" })
   .inputValidator((d) => codeInput.parse(d))
   .handler(({ data }) =>
     safe(async () => {
-      const now = Date.now();
-      const cached = sessionCache.get(data.code);
-      if (cached && cached.expiresAt > now) return cached.value;
-      const value = await sessionView(data.code);
-      if (sessionCache.size > 200) sessionCache.clear();
-      sessionCache.set(data.code, { value, expiresAt: now + PUBLIC_CACHE_TTL_MS });
-      return value;
+      setResponseHeader("Cache-Control", PUBLIC_CACHE_HEADER);
+      return sessionView(data.code);
     }),
   );
 export const getHost = createServerFn({ method: "GET" }).handler(() =>
@@ -200,7 +183,6 @@ export const startSession = createServerFn({ method: "POST" })
           params: [data.companyId, code],
         },
       ]);
-      invalidatePublicCache();
       return String(results[1]?.rows[0]?.["code"]);
     }),
   );
@@ -246,7 +228,6 @@ export const hostAction = createServerFn({ method: "POST" })
         const { rowCount } = await neonExecute(statements[data.action], [data.code]);
         if (!rowCount) throw new PublicError("Reveal the answers first.");
       }
-      invalidatePublicCache(data.code);
       return true;
     }),
   );
@@ -321,7 +302,6 @@ export const joinSession = createServerFn({ method: "POST" })
         studentId,
         players: { ...cookie.data.players, [data.code]: String(id) },
       });
-      invalidatePublicCache(data.code);
       return String(id);
     }),
   );
@@ -422,7 +402,6 @@ export const updateQuestion = createServerFn({ method: "POST" })
         [data.id, data.text, JSON.stringify(data.options), data.correctIndex],
       );
       if (!rowCount) throw new PublicError("Question not found.");
-      invalidatePublicCache();
       return true;
     }),
   );
@@ -454,7 +433,6 @@ export const removePlayer = createServerFn({ method: "POST" })
         { query: "delete from answers where player_id=$1", params: [data.playerId] },
         { query: "delete from players where id=$1", params: [data.playerId] },
       ]);
-      invalidatePublicCache();
       return true;
     }),
   );
@@ -477,7 +455,6 @@ export const releaseStudentName = createServerFn({ method: "POST" })
         { query: "delete from players where student_id=$1", params: [data.studentId] },
         { query: "delete from students where id=$1", params: [data.studentId] },
       ]);
-      invalidatePublicCache();
       return true;
     }),
   );
@@ -522,7 +499,6 @@ export const releaseSessionLeaderboard = createServerFn({ method: "POST" })
         [data.code, data.released],
       );
       if (!rowCount) throw new PublicError("Session not found.");
-      invalidatePublicCache(data.code);
       return true;
     }),
   );
@@ -535,7 +511,6 @@ export const releaseGlobalLeaderboard = createServerFn({ method: "POST" })
         "update public.event_settings set global_leaderboard_released=$1 where id=1",
         [data.released],
       );
-      invalidatePublicCache();
       return true;
     }),
   );

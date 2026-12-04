@@ -59,7 +59,7 @@ const SECURITY_HEADERS: Record<string, string> = {
     "base-uri 'self'",
     "object-src 'none'",
     "form-action 'self'",
-    "frame-ancestors 'self' https://lovable.dev https://*.lovable.dev https://*.lovable.app https://*.lovableproject.com",
+    "frame-ancestors 'none'",
   ].join("; "),
 };
 

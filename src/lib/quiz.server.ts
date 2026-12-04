@@ -14,7 +14,7 @@ export async function identity() {
   const secret = getRuntimeEnv("SESSION_SECRET");
   if (!secret || secret.length < 64)
     throw new Error("SESSION_SECRET must be a random value of at least 64 characters.");
-  setResponseHeader("Cache-Control", "no-store");
+  setResponseHeader("Cache-Control", "private, no-store");
   return useSession<{
     admin?: boolean;
     adminEmail?: string | undefined;

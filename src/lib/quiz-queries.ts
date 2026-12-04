@@ -1,20 +1,20 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getLobby, getSession, getPlay } from "./quiz.functions";
-import { POLL_MS } from "./quiz-rules";
+import { HOST_POLL_MS, POLL_MS } from "./quiz-rules";
 export const lobbyQuery = () =>
   queryOptions({
     queryKey: ["lobby"],
     queryFn: () => getLobby(),
-    staleTime: POLL_MS,
-    refetchInterval: (q) => (q.state.data?.error ? false : POLL_MS),
+    staleTime: HOST_POLL_MS,
+    refetchInterval: (q) => (q.state.data?.error ? false : HOST_POLL_MS),
     retry: false,
   });
 export const sessionQuery = (code: string) =>
   queryOptions({
     queryKey: ["session", code],
     queryFn: () => getSession({ data: { code } }),
-    staleTime: POLL_MS,
-    refetchInterval: (q) => (q.state.data?.error ? false : POLL_MS),
+    staleTime: HOST_POLL_MS,
+    refetchInterval: (q) => (q.state.data?.error ? false : HOST_POLL_MS),
     retry: false,
   });
 export const playQuery = (code: string) =>

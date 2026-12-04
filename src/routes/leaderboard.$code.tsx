@@ -1,11 +1,15 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Trophy, ArrowRight, Lock } from "lucide-react";
 import { sessionQuery, pageHead } from "@/lib/quiz-queries";
+import { codeSchema } from "@/lib/quiz-rules";
 import { Header, Footer, Rankings, Countdown, ErrorNote } from "@/components/quiz/shared";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/leaderboard/$code")({
+  beforeLoad: ({ params }) => {
+    if (!codeSchema.safeParse(params.code).success) throw notFound();
+  },
   loader: ({ context, params }) => context.queryClient.ensureQueryData(sessionQuery(params.code)),
   head: () =>
     pageHead(
@@ -40,7 +44,7 @@ function Leaderboard() {
         {session ? (
           <>
             <p className="mb-8 text-sm text-muted-foreground">
-              {session.playerCount} players ·{" "}
+              {session.playerCount} {session.playerCount === 1 ? "player" : "players"} ·{" "}
               {session.status === "open" ? "The race is still on." : "Round complete."}
             </p>
             <section className="side-section">

@@ -1,17 +1,20 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ArrowRight, UserRound } from "lucide-react";
 import { sessionQuery, pageHead } from "@/lib/quiz-queries";
 import { getStudentStatus, joinSession } from "@/lib/quiz.functions";
-import { nameSchema } from "@/lib/quiz-rules";
+import { codeSchema, nameSchema } from "@/lib/quiz-rules";
 import { ErrorNote } from "@/components/quiz/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import logo from "@/assets/logo.asset.json";
 
 export const Route = createFileRoute("/join/$code")({
+  beforeLoad: ({ params }) => {
+    if (!codeSchema.safeParse(params.code).success) throw notFound();
+  },
   loader: ({ context, params }) => context.queryClient.ensureQueryData(sessionQuery(params.code)),
   head: () => pageHead("Join a Round", "Enter your name and join the IT Club company challenge."),
   component: Join,

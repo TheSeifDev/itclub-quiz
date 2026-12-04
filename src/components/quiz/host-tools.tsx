@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorNote } from "./shared";
 import { getHostPlayers, releaseStudentName, removePlayer, updateQuestion } from "@/lib/quiz.functions";
-import { POLL_MS } from "@/lib/quiz-rules";
+import { HOST_POLL_MS } from "@/lib/quiz-rules";
 
 type HostQuestion = {
   id: string;
@@ -134,7 +134,7 @@ function Players({ code }: { code: string | null }) {
     queryKey: ["host-players", code],
     queryFn: () => list({ data: { code: code! } }),
     enabled: !!code,
-    refetchInterval: (q) => (q.state.data?.error ? false : POLL_MS),
+    refetchInterval: (q) => (q.state.data?.error ? false : HOST_POLL_MS),
     retry: false,
   });
   if (!code) return <p className="text-sm text-muted-foreground">Start a round to see its players.</p>;
@@ -142,7 +142,9 @@ function Players({ code }: { code: string | null }) {
   return (
     <div>
       <ErrorNote message={players.data?.error || error} />
-      <p className="mb-3 text-sm text-muted-foreground">Round {code} · {rows.length} players</p>
+      <p className="mb-3 text-sm text-muted-foreground">
+        Round {code} · {rows.length} {rows.length === 1 ? "player" : "players"}
+      </p>
       {rows.map((p, i) => (
         <div key={p.id} className="grid grid-cols-[2rem_minmax(0,1fr)_auto_auto_auto] items-center gap-2 border-b border-border py-3 text-sm">
           <span className="text-muted-foreground">{i + 1}</span>

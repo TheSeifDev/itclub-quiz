@@ -31,6 +31,17 @@ const requestIntegrityMiddleware = createMiddleware().server(async ({ request, n
     if (!contentType.startsWith("application/json")) {
       return new Response("Unsupported media type.", { status: 415 });
     }
+    try {
+      const bodyText = await request.clone().text();
+      if (bodyText.length > 0) {
+        JSON.parse(bodyText);
+      }
+    } catch {
+      return new Response(JSON.stringify({ error: "Invalid request body." }), {
+        status: 400,
+        headers: { "content-type": "application/json; charset=utf-8" },
+      });
+    }
   }
   return next();
 });

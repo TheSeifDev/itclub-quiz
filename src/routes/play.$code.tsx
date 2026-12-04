@@ -1,14 +1,18 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Loader2, Trophy, X } from "lucide-react";
 import { playQuery, pageHead } from "@/lib/quiz-queries";
+import { codeSchema } from "@/lib/quiz-rules";
 import { submitAnswer } from "@/lib/quiz.functions";
 import { Header, Footer, Countdown, ErrorNote } from "@/components/quiz/shared";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/play/$code")({
+  beforeLoad: ({ params }) => {
+    if (!codeSchema.safeParse(params.code).success) throw notFound();
+  },
   head: () =>
     pageHead(
       "Play the Challenge",
