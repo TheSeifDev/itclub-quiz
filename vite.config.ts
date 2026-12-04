@@ -7,6 +7,7 @@
 // the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { randomBytes } from "node:crypto";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { loadEnv } from "vite";
 
@@ -22,10 +23,14 @@ const baseConfig = defineConfig({
 export default async (env: Parameters<typeof baseConfig>[0]) => {
   if (env.command === "serve") {
     const localEnv = loadEnv(env.mode, process.cwd(), "");
-    for (const key of ["ADMIN_PASSWORD_HASH", "DATABASE_URL", "SESSION_SECRET"] as const) {
+    for (const key of ["DATABASE_URL", "SESSION_SECRET"] as const) {
       if (process.env[key] === undefined && localEnv[key] !== undefined) {
         process.env[key] = localEnv[key];
       }
+    }
+    if (!process.env["SESSION_SECRET"] || process.env["SESSION_SECRET"].length < 64) {
+      process.env["SESSION_SECRET"] = randomBytes(48).toString("base64");
+      console.warn("SESSION_SECRET is missing or too short; using a temporary local dev secret.");
     }
   }
 

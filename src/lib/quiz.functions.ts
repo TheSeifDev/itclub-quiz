@@ -14,6 +14,8 @@ import {
   neonExecute,
 } from "./quiz.server";
 const codeInput = z.object({ code: codeSchema });
+const unknownHostHash =
+  "pbkdf2-sha256$600000$3wigFaLqqSKlQtm+tKm+lw==$D+Lq/rfMzf1gEwgWzGMrubOcY9WvJxEN81QJ7tG9K8g=";
 export const getLobby = createServerFn({ method: "GET" }).handler(() =>
   safe(async () => ({ companies: await companies(), session: await sessionView() })),
 );
@@ -41,14 +43,28 @@ export const getHost = createServerFn({ method: "GET" }).handler(() =>
   }),
 );
 export const unlockHost = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ password: z.string().min(16).max(256) }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        email: z.string().trim().email().max(254),
+        password: z.string().min(16).max(256),
+      })
+      .parse(d),
+  )
   .handler(({ data }) =>
     safe(async () => {
-      const expectedHash = process.env["ADMIN_PASSWORD_HASH"];
-      if (!expectedHash) throw new Error("Host password hash has not been configured.");
-      if (!(await verifyAdminPassword(data.password, expectedHash))) {
-        throw new Error("Incorrect password.");
-      }
+      const email = data.email.toLowerCase();
+        const { rows } = await neonQuery(
+          "select password_hash from public.host_accounts where email=$1 limit 1",
+          [email],
+        );
+      const account = rows[0];
+      const passwordHash =
+        typeof account?.["password_hash"] === "string"
+          ? account["password_hash"]
+          : unknownHostHash;
+      const validPassword = await verifyAdminPassword(data.password, passwordHash);
+      if (!account || !validPassword) throw new Error("Incorrect email or password.");
       const s = await identity();
       await s.update({ admin: true });
       return true;

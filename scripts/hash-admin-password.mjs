@@ -3,10 +3,11 @@ import { StringDecoder } from "node:string_decoder";
 import { stdin, stdout } from "node:process";
 
 const ITERATIONS = 600_000;
-const password = await readPassword();
+let password = await readPassword();
 
-if (password.length < 16 || password.length > 256) {
-  throw new Error("Use an admin password between 16 and 256 characters.");
+while (password.length < 16 || password.length > 256) {
+  console.error("Password must be between 16 and 256 characters. Try again.");
+  password = await readPassword();
 }
 
 const salt = randomBytes(16);
@@ -38,14 +39,18 @@ function readPassword() {
           return;
         }
         if (character === "\u007f" || character === "\b") {
-          password = password.slice(0, -1);
+          if (password.length > 0) {
+            password = Array.from(password).slice(0, -1).join("");
+            stdout.write("\b \b");
+          }
         } else if (character >= " ") {
           password += character;
+          stdout.write("*");
         }
       }
     };
 
-    stdout.write("Admin password (16+ characters; input hidden): ");
+    stdout.write("Admin password (16-256 characters; masked): ");
     stdin.setRawMode(true);
     stdin.resume();
     stdin.on("data", onData);

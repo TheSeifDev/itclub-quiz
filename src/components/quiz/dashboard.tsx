@@ -55,6 +55,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
   const [joinCode, setJoinCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -96,7 +97,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
             className="side-section"
             onSubmit={(e) => {
               e.preventDefault();
-              void run(() => unlock({ data: { password } }));
+              void run(() => unlock({ data: { email, password } }));
             }}
           >
             <div className="mb-5 flex items-center gap-3">
@@ -104,6 +105,19 @@ export function Dashboard({ host = false }: { host?: boolean }) {
               <h1 className="display text-xl">Host access</h1>
             </div>
             <ErrorNote message={error} />
+            <label htmlFor="host-email" className="text-sm text-muted-foreground">
+              Admin email
+            </label>
+            <Input
+              id="host-email"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="my-3"
+              required
+              maxLength={254}
+            />
             <label htmlFor="host-password" className="text-sm text-muted-foreground">
               Admin password
             </label>
@@ -115,6 +129,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
               onChange={(e) => setPassword(e.target.value)}
               className="my-3"
               required
+              minLength={16}
               maxLength={256}
             />
             <Button className="w-full" disabled={busy}>
