@@ -18,7 +18,7 @@ export function Header({ host = false }: { host?: boolean }) {
       </Link>
       {host && (
         <Button asChild variant="outline" className="hidden sm:inline-flex">
-          <Link to="/">
+          <Link to="/event">
             <ArrowUpRight />
             Event screen
           </Link>

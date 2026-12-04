@@ -8,6 +8,7 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { loadEnv } from "vite";
 
 const baseConfig = defineConfig({
   vite: { resolve: { tsconfigPaths: true } },
@@ -19,6 +20,15 @@ const baseConfig = defineConfig({
 });
 
 export default async (env: Parameters<typeof baseConfig>[0]) => {
+  if (env.command === "serve") {
+    const localEnv = loadEnv(env.mode, process.cwd(), "");
+    for (const key of ["ADMIN_PASSWORD_HASH", "DATABASE_URL", "SESSION_SECRET"] as const) {
+      if (process.env[key] === undefined && localEnv[key] !== undefined) {
+        process.env[key] = localEnv[key];
+      }
+    }
+  }
+
   const config = await baseConfig(env);
   if (!config.plugins) return config;
 

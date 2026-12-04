@@ -15,12 +15,14 @@ This is a TanStack Start application, not Next.js. Neon is accessed from server-
 ## Event setup
 1. Replace the sample company/question sets with the final event content. The importer preserves existing questions; use new company names, or arrange a reviewed data update before the event. Do not import while a session is running.
 2. Set `DATABASE_URL` to a Neon connection string for this quiz database. Use a dedicated least-privilege role in Neon.
-3. Set `ADMIN_PASSWORD` and an independent 64-character `SESSION_SECRET` securely. Keep all three values server-side; never prefix any with `VITE_`.
+3. Generate an admin password hash with `node scripts/hash-admin-password.mjs` using a password of at least 16 characters, then store the output as `ADMIN_PASSWORD_HASH` in Lovable Secrets or the local ignored `.env` file. Remove any old `ADMIN_PASSWORD` value. Use a random 64-character `SESSION_SECRET`; keep both values server-side and never prefix them with `VITE_`.
 4. If initializing another database, run `db/schema.sql` once in Neon's SQL editor. With runtime secrets available in a local shell, run `bun scripts/seed.ts questions.json` once. This script is tooling, not Worker runtime code.
-5. Open `/admin`, enter your password, select a company, and start. Project `/` on the big screen. Students join via QR/name. Close early if needed; expiry automatically makes the round closed and rejects new answers. Reveal, step through answers, show Top 10, and draw the random winner.
+5. Open `/admin`, enter your password, select a company, and start. Project `/event` on the big screen. Students scan the event QR to enter their name and join the game; they do not need to visit `/`. Close early if needed; expiry automatically makes the round closed and rejects new answers. Reveal, step through answers, show Top 10, and draw the random winner.
 
 ## Scoring and security
 Correct answers award 1000 minus one point per ten elapsed seconds since player join, capped at a 99-point penalty; wrong answers award zero. Ties sort by join time, then player ID. Database locks and unique constraints protect single submissions. Answer keys are never in open-round payloads. Server encrypted cookies authorize players; the localStorage ID is not trusted. A refresh in the same browser preserves progress. Clearing cookies requires rejoining with a different name.
+
+The admin password is stored as a salted PBKDF2-SHA256 hash. The app does not provide durable, distributed login rate limiting; configure edge/WAF rate limits for admin unlock attempts before exposing the app publicly.
 
 ## Lovable hosting (supported here)
 Publish using the editor's Publish button, then connect `game.itclub.one` in Project Settings → Domains. Add exactly the DNS records that setup shows at the domain's DNS provider. Do not guess an IP or verification TXT value. SSL is managed after verification. Test QR links on real phones using the published origin.

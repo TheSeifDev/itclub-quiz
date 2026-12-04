@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { NeonBatchResult } from "./neon.server";
+import { verifyAdminPassword } from "./admin-password.server";
 import { answerSchema, codeSchema, nameSchema } from "./quiz-rules";
 import {
   identity,
   requireAdmin,
-  matches,
   safe,
   companies,
   sessionView,
@@ -41,12 +41,14 @@ export const getHost = createServerFn({ method: "GET" }).handler(() =>
   }),
 );
 export const unlockHost = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ password: z.string().min(1).max(256) }).parse(d))
+  .inputValidator((d) => z.object({ password: z.string().min(16).max(256) }).parse(d))
   .handler(({ data }) =>
     safe(async () => {
-      const expected = process.env["ADMIN_PASSWORD"];
-      if (!expected) throw new Error("Host password has not been configured.");
-      if (!matches(data.password, expected)) throw new Error("Incorrect password.");
+      const expectedHash = process.env["ADMIN_PASSWORD_HASH"];
+      if (!expectedHash) throw new Error("Host password hash has not been configured.");
+      if (!(await verifyAdminPassword(data.password, expectedHash))) {
+        throw new Error("Incorrect password.");
+      }
       const s = await identity();
       await s.update({ admin: true });
       return true;

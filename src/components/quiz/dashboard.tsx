@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useSuspenseQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -35,9 +35,20 @@ import { HostTools } from "./host-tools";
 import { lobbyQuery } from "@/lib/quiz-queries";
 import { getHost, unlockHost, lockHost, startSession, hostAction } from "@/lib/quiz.functions";
 export function Dashboard({ host = false }: { host?: boolean }) {
-  const { data } = useSuspenseQuery(lobbyQuery());
-  const session = data.value?.session ?? null;
-  const companies = data.value?.companies ?? [];
+  const auth = useQuery({
+    queryKey: ["host"],
+    queryFn: () => getHost(),
+    enabled: host,
+    retry: false,
+  });
+  const unlocked = auth.data?.value?.unlocked;
+  const lobby = useQuery({
+    ...lobbyQuery(),
+    enabled: !host || unlocked === true,
+  });
+  const data = lobby.data;
+  const session = data?.value?.session ?? null;
+  const companies = data?.value?.companies ?? [];
   const [selected, setSelected] = useState("");
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState(false);
@@ -51,13 +62,6 @@ export function Dashboard({ host = false }: { host?: boolean }) {
     start = useServerFn(startSession),
     action = useServerFn(hostAction),
     lock = useServerFn(lockHost);
-  const auth = useQuery({
-    queryKey: ["host"],
-    queryFn: () => getHost(),
-    enabled: host,
-    retry: false,
-  });
-  const unlocked = auth.data?.value?.unlocked;
   useEffect(() => {
     setOrigin(window.location.origin);
   }, []);
@@ -82,6 +86,66 @@ export function Dashboard({ host = false }: { host?: boolean }) {
   }
   const revealed = session?.status === "revealing" && !session.showLeaderboard;
   const question = session?.questions.find((q) => q.position === session.revealPosition);
+
+  if (host && !unlocked) {
+    return (
+      <div className="event-shell page-enter">
+        <Header />
+        <main className="mx-auto max-w-md py-12 sm:py-20">
+          <form
+            className="side-section"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(() => unlock({ data: { password } }));
+            }}
+          >
+            <div className="mb-5 flex items-center gap-3">
+              <LockKeyhole className="text-primary" />
+              <h1 className="display text-xl">Host access</h1>
+            </div>
+            <ErrorNote message={error} />
+            <label htmlFor="host-password" className="text-sm text-muted-foreground">
+              Admin password
+            </label>
+            <Input
+              id="host-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="my-3"
+              required
+              maxLength={256}
+            />
+            <Button className="w-full" disabled={busy}>
+              Unlock console <ArrowRight />
+            </Button>
+          </form>
+        </main>
+      </div>
+    );
+  }
+
+  if (host && lobby.isPending) {
+    return (
+      <div className="event-shell page-enter">
+        <Header host />
+        <p className="py-12 text-center text-sm text-muted-foreground">Loading console…</p>
+      </div>
+    );
+  }
+
+  if (host && lobby.isError) {
+    return (
+      <div className="event-shell page-enter">
+        <Header host />
+        <main className="mx-auto max-w-md py-12">
+          <ErrorNote message="Could not load the host console. Please try again." />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="event-shell page-enter">
       <Header host={host} />
@@ -117,7 +181,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
           <span className="hidden sm:block">IT CLUB / 2026</span>
         </div>
       </section>
-      <ErrorNote message={data.error || error} />
+      <ErrorNote message={data?.error || error} />
       {host && unlocked && (
         <div className="mb-6 flex flex-wrap items-end gap-4 border-b border-border pb-6">
           <div className="w-full sm:w-72">
@@ -147,36 +211,6 @@ export function Dashboard({ host = false }: { host?: boolean }) {
           </div>
         </div>
       )}
-      {host && !unlocked ? (
-        <form
-          className="side-section mb-6 mx-auto max-w-md"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(() => unlock({ data: { password } }));
-          }}
-        >
-          <div className="mb-5 flex items-center gap-3">
-            <LockKeyhole className="text-primary" />
-            <h2 className="display text-xl">Host access</h2>
-          </div>
-          <label htmlFor="host-password" className="text-sm text-muted-foreground">
-            Admin password
-          </label>
-          <Input
-            id="host-password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="my-3"
-            required
-            maxLength={256}
-          />
-          <Button className="w-full" disabled={busy}>
-            Unlock console <ArrowRight />
-          </Button>
-        </form>
-      ) : null}
       <div className="lobby-grid">
         <section className="join-stage">
           <div className="stage-top">

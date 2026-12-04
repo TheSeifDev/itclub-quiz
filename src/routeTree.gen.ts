@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as EventRouteImport } from './routes/event'
 import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as LeaderboardCodeRouteImport } from './routes/leaderboard.$code'
 import { Route as PlayCodeRouteImport } from './routes/play.$code'
@@ -23,6 +24,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventRoute = EventRouteImport.update({
+  id: '/event',
+  path: '/event',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JoinCodeRoute = JoinCodeRouteImport.update({
@@ -44,6 +50,7 @@ const PlayCodeRoute = PlayCodeRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/event': typeof EventRoute
   '/join/$code': typeof JoinCodeRoute
   '/leaderboard/$code': typeof LeaderboardCodeRoute
   '/play/$code': typeof PlayCodeRoute
@@ -51,6 +58,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/event': typeof EventRoute
   '/join/$code': typeof JoinCodeRoute
   '/leaderboard/$code': typeof LeaderboardCodeRoute
   '/play/$code': typeof PlayCodeRoute
@@ -59,6 +67,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/event': typeof EventRoute
   '/join/$code': typeof JoinCodeRoute
   '/leaderboard/$code': typeof LeaderboardCodeRoute
   '/play/$code': typeof PlayCodeRoute
@@ -66,13 +75,25 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/admin' | '/join/$code' | '/leaderboard/$code' | '/play/$code'
+    | '/'
+    | '/admin'
+    | '/event'
+    | '/join/$code'
+    | '/leaderboard/$code'
+    | '/play/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/join/$code' | '/leaderboard/$code' | '/play/$code'
+  to:
+    | '/'
+    | '/admin'
+    | '/event'
+    | '/join/$code'
+    | '/leaderboard/$code'
+    | '/play/$code'
   id:
     | '__root__'
     | '/'
     | '/admin'
+    | '/event'
     | '/join/$code'
     | '/leaderboard/$code'
     | '/play/$code'
@@ -81,6 +102,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  EventRoute: typeof EventRoute
   JoinCodeRoute: typeof JoinCodeRoute
   LeaderboardCodeRoute: typeof LeaderboardCodeRoute
   PlayCodeRoute: typeof PlayCodeRoute
@@ -100,6 +122,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/event': {
+      id: '/event'
+      path: '/event'
+      fullPath: '/event'
+      preLoaderRoute: typeof EventRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/join/$code': {
@@ -129,6 +158,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  EventRoute: EventRoute,
   JoinCodeRoute: JoinCodeRoute,
   LeaderboardCodeRoute: LeaderboardCodeRoute,
   PlayCodeRoute: PlayCodeRoute,

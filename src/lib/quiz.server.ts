@@ -1,13 +1,13 @@
 import { useSession, setResponseHeader } from "@tanstack/react-start/server";
-import { createHash, timingSafeEqual } from "node:crypto";
 import { neonQuery, neonExecute, neonUserError } from "./neon.server";
 import type { Company, Question, SessionView, Ranking } from "./quiz-rules";
 export async function identity() {
-  const password = process.env["SESSION_SECRET"];
-  if (!password) throw new Error("Session security is not configured.");
+  const secret = process.env["SESSION_SECRET"];
+  if (!secret || secret.length < 64)
+    throw new Error("SESSION_SECRET must be a random value of at least 64 characters.");
   setResponseHeader("Cache-Control", "no-store");
   return useSession<{ admin?: boolean; players?: Record<string, string> }>({
-    password,
+    password: secret,
     name: "itclub-session",
     maxAge: 86400,
     cookie: { httpOnly: true, secure: true, sameSite: "lax", path: "/" },
@@ -17,12 +17,6 @@ export async function requireAdmin() {
   const s = await identity();
   if (!s.data.admin) throw new Error("Host access required.");
   return s;
-}
-export function matches(input: string, expected: string) {
-  return timingSafeEqual(
-    createHash("sha256").update(input).digest(),
-    createHash("sha256").update(expected).digest(),
-  );
 }
 export async function safe<T>(
   fn: () => Promise<T>,
