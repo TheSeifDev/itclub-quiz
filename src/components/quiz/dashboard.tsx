@@ -189,10 +189,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
             {!hydrated || lobby.isPending ? (
               <p className="py-12 text-center text-muted-foreground">Loading leaderboard…</p>
             ) : (
-              <Rankings
-                leaders={eventSession?.leaders ?? []}
-                winnerId={eventSession?.winnerId ?? null}
-              />
+              <Rankings leaders={eventSession?.leaders ?? []} />
             )}
           </section>
           {eventSession && origin && (
@@ -325,7 +322,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
           ) : session?.showLeaderboard ? (
             <div className="p-8">
               <div className="eyebrow text-gold mb-4">TOP 10 · {cleanName}</div>
-              <Rankings leaders={session.leaders} winnerId={session.winnerId} />
+              <Rankings leaders={session.leaders} />
             </div>
           ) : (
             <div className="join-main">

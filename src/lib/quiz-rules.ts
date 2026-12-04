@@ -10,13 +10,19 @@ export const codeSchema = z
 export const nameSchema = z
   .string()
   .trim()
-  .min(1, "Enter your name")
-  .max(40, "Use 40 characters or fewer");
-export const answerSchema = z.object({
-  code: codeSchema,
-  questionId: z.string().uuid(),
-  choice: z.number().int().min(0).max(3),
-});
+  .transform((s) => s.replace(/[\u0000-\u001F\u007F]/g, ""))
+  .refine(
+    (s) => !/[<>]/.test(s) && !/(?:javascript:|on\w+\s*=)/i.test(s),
+    "Invalid characters in name",
+  )
+  .pipe(z.string().min(1, "Enter your name").max(24, "Use 24 characters or fewer"));
+export const answerSchema = z
+  .object({
+    code: codeSchema,
+    questionId: z.string().uuid(),
+    choice: z.number().int().min(0).max(3),
+  })
+  .strict();
 export function pointsForAnswer(correct: boolean, elapsedSeconds: number) {
   return correct ? 1000 - Math.min(99, Math.max(0, Math.floor(elapsedSeconds / 10))) : 0;
 }
@@ -31,7 +37,13 @@ export type Question = {
   position: number;
   correctIndex?: number;
 };
-export type Ranking = { id: string; name: string; score: number; finished: boolean };
+export type Ranking = {
+  rank: number;
+  name: string;
+  score: number;
+  finished: boolean;
+  isWinner?: boolean;
+};
 export type SessionView = {
   id: string;
   code: string;
@@ -44,6 +56,5 @@ export type SessionView = {
   questions: Question[];
   revealPosition: number;
   showLeaderboard: boolean;
-  winnerId: string | null;
   serverNow: number;
 };

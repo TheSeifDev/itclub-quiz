@@ -16,6 +16,7 @@ type NeonErrorKind =
   | "too_large"
   | "rate_limited"
   | "unavailable"
+  | "duplicate"
   | "input"
   | "statement"
   | "rejected";
@@ -53,6 +54,9 @@ function toNeonError(err: any, write: boolean): NeonError {
   } else if (/endpoint (has been disabled|is disabled)/i.test(msg)) {
     kind = "endpoint_blocked";
     status = 503;
+  } else if (code === "23505") {
+    kind = "duplicate";
+    status = 409;
   } else if (/^2[23]/.test(code ?? "")) {
     kind = "input";
     status = 400;
@@ -81,6 +85,8 @@ export function neonUserError(err: unknown): { status: number; message: string }
       return { status: 429, message: "The database is busy. Try again in a moment." };
     case "unavailable":
       return { status: 503, message: "The database is temporarily unavailable. Try again in a moment." };
+    case "duplicate":
+      return { status: 409, message: "This action has already been recorded." };
     case "input":
       return { status: 400, message: "The database rejected these values. Check the input and try again." };
     default:

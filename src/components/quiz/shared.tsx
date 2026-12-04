@@ -73,7 +73,7 @@ function LiveCountdown({ session }: { session: SessionView | null }) {
     </span>
   );
 }
-export function Rankings({ leaders, winnerId }: { leaders: Ranking[]; winnerId?: string | null }) {
+export function Rankings({ leaders }: { leaders: Ranking[] }) {
   if (!leaders.length)
     return (
       <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center text-muted-foreground">
@@ -85,7 +85,7 @@ export function Rankings({ leaders, winnerId }: { leaders: Ranking[]; winnerId?:
   return (
     <div>
       {leaders.map((p, i) => (
-        <div className="ranking-row" key={p.id}>
+        <div className="ranking-row" key={`${p.rank}-${p.name}`}>
           <div className={i === 0 ? "text-gold font-semibold" : "text-muted-foreground"}>
             {i === 0 ? <Trophy className="size-4" /> : String(i + 1).padStart(2, "0")}
           </div>
@@ -93,7 +93,7 @@ export function Rankings({ leaders, winnerId }: { leaders: Ranking[]; winnerId?:
             <span className="rank-avatar">{p.name.slice(0, 2).toUpperCase()}</span>
             <span className="truncate text-sm font-medium">
               {p.name}
-              {winnerId === p.id && <span className="ml-2 text-success">★ Winner</span>}
+              {p.isWinner && <span className="ml-2 text-success">★ Winner</span>}
             </span>
           </div>
           <span className="display text-sm font-semibold">

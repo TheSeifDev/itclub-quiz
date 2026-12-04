@@ -17,8 +17,8 @@ export async function identity() {
   setResponseHeader("Cache-Control", "no-store");
   return useSession<{
     admin?: boolean;
-    adminEmail?: string;
-    adminDigest?: string;
+    adminEmail?: string | undefined;
+    adminDigest?: string | undefined;
     players?: Record<string, string>;
   }>({
     password: secret,
@@ -29,7 +29,7 @@ export async function identity() {
 }
 
 export async function isValidAdminSession(
-  data: { admin?: boolean; adminEmail?: string; adminDigest?: string },
+  data: { admin?: boolean; adminEmail?: string | undefined; adminDigest?: string | undefined },
 ): Promise<boolean> {
   if (!data.admin || !data.adminEmail || !data.adminDigest) return false;
   const { rows } = await neonQuery(
@@ -74,9 +74,14 @@ export async function companies(): Promise<Company[]> {
     questionCount: Number(r["question_count"]),
   }));
 }
+const SESSION_WITH_CODE_SQL =
+  "select s.*, c.name as company_name,to_json(s.ends_at) as ends_at_iso,(select count(*) from players p where p.session_id=s.id) as player_count from sessions s join companies c on c.id=s.company_id where s.code=$1 order by s.started_at desc nulls last,s.id desc limit 1";
+const LATEST_SESSION_SQL =
+  "select s.*, c.name as company_name,to_json(s.ends_at) as ends_at_iso,(select count(*) from players p where p.session_id=s.id) as player_count from sessions s join companies c on c.id=s.company_id order by s.started_at desc nulls last,s.id desc limit 1";
+
 export async function sessionView(code?: string): Promise<SessionView | null> {
   const { rows } = await neonQuery(
-    `select s.*, c.name as company_name,to_json(s.ends_at) as ends_at_iso,(select count(*) from players p where p.session_id=s.id) as player_count from sessions s join companies c on c.id=s.company_id ${code ? "where s.code=$1" : ""} order by s.started_at desc nulls last,s.id desc limit 1`,
+    code ? SESSION_WITH_CODE_SQL : LATEST_SESSION_SQL,
     code ? [code] : [],
   );
   const r = rows[0];
@@ -86,15 +91,17 @@ export async function sessionView(code?: string): Promise<SessionView | null> {
       ? "closed"
       : String(r["status"]);
   const id = String(r["id"]);
+  const winnerId = r["winner_id"] ? String(r["winner_id"]) : null;
   const result = await neonQuery(
     "select id,name,score,finished_at is not null as finished from players where session_id=$1 order by score desc,started_at,id limit 10",
     [id],
   );
-  const leaders: Ranking[] = result.rows.map((p) => ({
-    id: String(p["id"]),
+  const leaders: Ranking[] = result.rows.map((p, index) => ({
+    rank: index + 1,
     name: String(p["name"]),
     score: Number(p["score"]),
     finished: Boolean(p["finished"]),
+    ...(winnerId && String(p["id"]) === winnerId ? { isWinner: true } : {}),
   }));
   let questions: Question[] = [];
   if (status === "revealing") {
@@ -122,7 +129,6 @@ export async function sessionView(code?: string): Promise<SessionView | null> {
     questions,
     revealPosition: Number(r["reveal_position"]),
     showLeaderboard: Boolean(r["show_leaderboard"]),
-    winnerId: r["winner_id"] ? String(r["winner_id"]) : null,
     serverNow: Date.now(),
   };
 }

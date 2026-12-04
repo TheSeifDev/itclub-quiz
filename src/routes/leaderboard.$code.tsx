@@ -41,7 +41,7 @@ function Leaderboard() {
               {session.status === "open" ? "The race is still on." : "Round complete."}
             </p>
             <section className="side-section">
-              <Rankings leaders={session.leaders} winnerId={session.winnerId} />
+              <Rankings leaders={session.leaders} />
             </section>
             <Button asChild variant="outline" className="mt-8">
               <Link to="/play/$code" params={{ code }}>

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type { NeonBatchResult } from "./neon.server";
 import { verifyAdminPassword } from "./admin-password.server";
@@ -16,29 +17,44 @@ import {
   neonQuery,
   neonExecute,
 } from "./quiz.server";
-const codeInput = z.object({ code: codeSchema });
+const codeInput = z.object({ code: codeSchema }).strict();
+const MAX_PLAYERS_PER_SESSION = 500;
 const unknownHostHash =
   "pbkdf2-sha256$600000$3wigFaLqqSKlQtm+tKm+lw==$D+Lq/rfMzf1gEwgWzGMrubOcY9WvJxEN81QJ7tG9K8g=";
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
-const loginFailures = new Map<string, number[]>();
+const LOGIN_IP_MAX_FAILURES = 15;
+const rateBuckets = new Map<string, number[]>();
 
-function checkLoginRateLimit(key: string) {
+function clientIp(): string {
+  const cfIp = getRequestHeader("cf-connecting-ip");
+  if (cfIp) return cfIp.trim();
+  const forwarded = getRequestHeader("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
+  return "unknown";
+}
+
+function checkRateLimit(bucketKey: string, limit: number, windowMs: number, message: string) {
   const now = Date.now();
-  const recent = (loginFailures.get(key) ?? []).filter((t) => now - t < LOGIN_WINDOW_MS);
-  if (recent.length > 0) loginFailures.set(key, recent);
-  else loginFailures.delete(key);
-  if (recent.length >= LOGIN_MAX_FAILURES) {
-    throw new PublicError("Too many login attempts. Try again in a few minutes.");
+  const recent = (rateBuckets.get(bucketKey) ?? []).filter((t) => now - t < windowMs);
+  if (recent.length > 0) rateBuckets.set(bucketKey, recent);
+  else rateBuckets.delete(bucketKey);
+  if (recent.length >= limit) {
+    throw new PublicError(message);
   }
 }
 
-function recordLoginFailure(key: string) {
+function recordRateHit(bucketKey: string, windowMs: number) {
   const now = Date.now();
-  if (loginFailures.size > 1000) loginFailures.clear();
-  const recent = (loginFailures.get(key) ?? []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  if (rateBuckets.size > 2000) rateBuckets.clear();
+  const recent = (rateBuckets.get(bucketKey) ?? []).filter((t) => now - t < windowMs);
   recent.push(now);
-  loginFailures.set(key, recent);
+  rateBuckets.set(bucketKey, recent);
+}
+
+function consumeRateLimit(bucketKey: string, limit: number, windowMs: number, message: string) {
+  checkRateLimit(bucketKey, limit, windowMs, message);
+  recordRateHit(bucketKey, windowMs);
 }
 export const getLobby = createServerFn({ method: "GET" }).handler(() =>
   safe(async () => ({ companies: await companies(), session: await sessionView() })),
@@ -78,12 +94,25 @@ export const unlockHost = createServerFn({ method: "POST" })
         email: z.string().trim().email().max(254),
         password: z.string().min(16).max(256),
       })
+      .strict()
       .parse(d),
   )
   .handler(({ data }) =>
     safe(async () => {
       const email = data.email.toLowerCase();
-      checkLoginRateLimit(email);
+      const ip = clientIp();
+      checkRateLimit(
+        `login:email:${email}`,
+        LOGIN_MAX_FAILURES,
+        LOGIN_WINDOW_MS,
+        "Too many login attempts. Try again in a few minutes.",
+      );
+      checkRateLimit(
+        `login:ip:${ip}`,
+        LOGIN_IP_MAX_FAILURES,
+        LOGIN_WINDOW_MS,
+        "Too many login attempts. Try again in a few minutes.",
+      );
       const { rows } = await neonQuery(
         "select password_hash from public.host_accounts where email=$1 limit 1",
         [email],
@@ -95,10 +124,11 @@ export const unlockHost = createServerFn({ method: "POST" })
           : unknownHostHash;
       const validPassword = await verifyAdminPassword(data.password, passwordHash);
       if (!account || !validPassword) {
-        recordLoginFailure(email);
+        recordRateHit(`login:email:${email}`, LOGIN_WINDOW_MS);
+        recordRateHit(`login:ip:${ip}`, LOGIN_WINDOW_MS);
         throw new PublicError("Incorrect email or password.");
       }
-      loginFailures.delete(email);
+      rateBuckets.delete(`login:email:${email}`);
       const s = await identity();
       await s.update({
         admin: true,
@@ -116,7 +146,7 @@ export const lockHost = createServerFn({ method: "POST" }).handler(() =>
   }),
 );
 export const startSession = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ companyId: z.string().uuid() }).parse(d))
+  .inputValidator((d) => z.object({ companyId: z.string().uuid() }).strict().parse(d))
   .handler(({ data }) =>
     safe(async () => {
       await requireAdmin();
@@ -150,6 +180,7 @@ export const hostAction = createServerFn({ method: "POST" })
         code: codeSchema,
         action: z.enum(["close", "reveal", "next", "previous", "leaderboard", "winner"]),
       })
+      .strict()
       .parse(d),
   )
   .handler(({ data }) =>
@@ -184,15 +215,21 @@ export const hostAction = createServerFn({ method: "POST" })
     }),
   );
 export const joinSession = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ code: codeSchema, name: nameSchema }).parse(d))
+  .inputValidator((d) => z.object({ code: codeSchema, name: nameSchema }).strict().parse(d))
   .handler(({ data }) =>
     safe(async () => {
       const cookie = await identity();
       const existing = cookie.data.players?.[data.code];
       if (existing) return existing;
+      consumeRateLimit(
+        `join:ip:${clientIp()}`,
+        10,
+        10 * 60 * 1000,
+        "Too many join attempts. Try again in a moment.",
+      );
       const { rows } = await neonExecute(
-        "insert into players(session_id,name) select id,$2 from sessions where code=$1 and status='open' and now()<ends_at on conflict do nothing returning id",
-        [data.code, data.name],
+        "insert into players(session_id,name) select s.id,$2 from sessions s where s.code=$1 and s.status='open' and now()<s.ends_at and (select count(*) from players p where p.session_id=s.id)<$3 on conflict do nothing returning id",
+        [data.code, data.name, MAX_PLAYERS_PER_SESSION],
       );
       const id = rows[0]?.["id"];
       if (!id) throw new PublicError("That name is taken, or this round has closed.");
@@ -238,6 +275,18 @@ export const submitAnswer = createServerFn({ method: "POST" })
   .handler(({ data }) =>
     safe(async () => {
       const id = await playerId(data.code);
+      consumeRateLimit(
+        `submit:ip:${clientIp()}`,
+        30,
+        60 * 1000,
+        "Too many submissions. Slow down and try again.",
+      );
+      consumeRateLimit(
+        `submit:player:${id}`,
+        20,
+        60 * 1000,
+        "Too many submissions. Slow down and try again.",
+      );
       await neonExecute("select submit_quiz_answer($1,$2,$3)", [id, data.questionId, data.choice]);
       return true;
     }),
@@ -247,10 +296,23 @@ export const updateQuestion = createServerFn({ method: "POST" })
     z
       .object({
         id: z.string().uuid(),
-        text: z.string().trim().min(1).max(500),
-        options: z.array(z.string().trim().min(1).max(200)).length(4),
+        text: z
+          .string()
+          .trim()
+          .transform((s) => s.replace(/[\u0000-\u001F\u007F]/g, ""))
+          .pipe(z.string().min(1).max(500)),
+        options: z
+          .array(
+            z
+              .string()
+              .trim()
+              .transform((s) => s.replace(/[\u0000-\u001F\u007F]/g, ""))
+              .pipe(z.string().min(1).max(200)),
+          )
+          .length(4),
         correctIndex: z.number().int().min(0).max(3),
       })
+      .strict()
       .parse(d),
   )
   .handler(({ data }) =>
@@ -282,7 +344,7 @@ export const getHostPlayers = createServerFn({ method: "GET" })
     }),
   );
 export const removePlayer = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ playerId: z.string().uuid() }).parse(d))
+  .inputValidator((d) => z.object({ playerId: z.string().uuid() }).strict().parse(d))
   .handler(({ data }) =>
     safe(async () => {
       await requireAdmin();
