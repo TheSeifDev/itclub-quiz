@@ -1,31 +1,86 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { ArrowRight, Check, Trophy } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, Loader2, Trophy, X } from "lucide-react";
 import { playQuery, pageHead } from "@/lib/quiz-queries";
 import { submitAnswer } from "@/lib/quiz.functions";
 import { Header, Footer, Countdown, ErrorNote } from "@/components/quiz/shared";
 import { Button } from "@/components/ui/button";
+
 export const Route = createFileRoute("/play/$code")({
   head: () =>
     pageHead(
       "Play the Challenge",
-      "Answer your IT Club quiz at your own pace and see your ranking.",
+      "Answer your IT Club quiz at your own pace and see your score.",
     ),
   component: Play,
 });
+
+type FeedbackState =
+  | { questionId: string; choice: number; status: "checking" }
+  | { questionId: string; choice: number; status: "correct"; points: number }
+  | { questionId: string; choice: number; status: "wrong" };
+
 function Play() {
   const { code } = Route.useParams();
   const { data, isPending } = useQuery(playQuery(code));
   const game = data?.value;
-  const [choice, setChoice] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const submit = useServerFn(submitAnswer);
   const qc = useQueryClient();
-  const q = game?.questions.find((q) => q.choice === null);
-  const finished = game && (!q || game.session.status !== "open");
+  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+    };
+  }, []);
+
+  const currentQuestion = game?.questions.find((q) => q.choice === null);
+  const activeQuestion =
+    feedback && game
+      ? game.questions.find((q) => q.id === feedback.questionId) ?? currentQuestion
+      : currentQuestion;
+  const finished = game && !feedback && (!currentQuestion || game.session.status !== "open");
+  const locked = feedback !== null;
+
+  async function handleTap(questionId: string, optionIndex: number) {
+    if (locked) return;
+    setError(null);
+    setFeedback({ questionId, choice: optionIndex, status: "checking" });
+    try {
+      const result = await submit({ data: { code, questionId, choice: optionIndex } });
+      if (result.error || !result.value) {
+        setError(result.error ?? "Could not submit answer.");
+        setFeedback(null);
+        await qc.invalidateQueries({ queryKey: ["play", code] });
+        return;
+      }
+
+      if (result.value.isCorrect) {
+        setFeedback({
+          questionId,
+          choice: optionIndex,
+          status: "correct",
+          points: result.value.points,
+        });
+      } else {
+        setFeedback({ questionId, choice: optionIndex, status: "wrong" });
+      }
+
+      advanceTimerRef.current = setTimeout(() => {
+        void qc.invalidateQueries({ queryKey: ["play", code] }).finally(() => {
+          setFeedback(null);
+        });
+      }, 1200);
+    } catch {
+      setError("Could not submit. Refresh to check your answer before trying again.");
+      setFeedback(null);
+    }
+  }
+
   return (
     <div className="event-shell">
       <Header />
@@ -41,83 +96,106 @@ function Play() {
           </Button>
         ) : finished ? (
           <div className="text-center">
-            <Trophy className="mx-auto size-14 text-gold mb-6" />
-            <div className="eyebrow text-success">{q ? "ROUND CLOSED" : "CHALLENGE COMPLETE"}</div>
-            <h1 className="my-4 text-4xl font-semibold">Nice work, {game.player.name}.</h1>
+            <Trophy className="mx-auto mb-6 size-14 text-gold" />
+            <div className="eyebrow text-success">
+              {currentQuestion ? "ROUND CLOSED" : "CHALLENGE COMPLETE"}
+            </div>
+            <h1 dir="auto" className="my-4 text-4xl font-semibold">
+              Nice work, {game.player.name}.
+            </h1>
             <div className="flex justify-center gap-12 py-8">
               <div>
                 <p className="metric text-primary">{game.player.score.toLocaleString()}</p>
-                <p className="text-sm text-muted-foreground mt-2">Points</p>
+                <p className="mt-2 text-sm text-muted-foreground">Total points</p>
               </div>
-              <div>
-                <p className="metric">#{game.player.rank}</p>
-                <p className="text-sm text-muted-foreground mt-2">Current rank</p>
-              </div>
+              {game.session.leaderboardReleased && game.player.rank !== null && (
+                <div>
+                  <p className="metric">#{game.player.rank}</p>
+                  <p className="mt-2 text-sm text-muted-foreground">Final rank</p>
+                </div>
+              )}
             </div>
-            <Button asChild>
-              <Link to="/leaderboard/$code" params={{ code }}>
-                View leaderboard <ArrowRight />
-              </Link>
-            </Button>
+            {game.session.leaderboardReleased ? (
+              <Button asChild>
+                <Link to="/leaderboard/$code" params={{ code }}>
+                  View leaderboard <ArrowRight />
+                </Link>
+              </Button>
+            ) : (
+              <p className="text-base font-medium text-primary">Look at the big screen!</p>
+            )}
           </div>
-        ) : q ? (
+        ) : activeQuestion ? (
           <>
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <span className="eyebrow text-primary">{game.session.companyName}</span>
               <span className="display text-xl text-primary">
                 <Countdown session={game.session} />
               </span>
             </div>
             <div className="my-6 h-1 overflow-hidden rounded-full bg-secondary">
-              <div className={`h-full bg-primary progress-${q.position}`} />
+              <div className={`h-full bg-primary progress-${activeQuestion.position}`} />
             </div>
-            <p className="text-sm text-muted-foreground">Question {q.position} / 10</p>
-            <h1 className="mt-5 mb-8 text-3xl sm:text-4xl leading-tight font-semibold">{q.text}</h1>
+            <p className="text-sm text-muted-foreground">
+              Question {activeQuestion.position} / 10
+            </p>
+            <h1 dir="auto" className="mt-5 mb-8 text-3xl leading-tight font-semibold sm:text-4xl">
+              {activeQuestion.text}
+            </h1>
             <div className="grid gap-3 sm:grid-cols-2">
-              {q.options.map((o, i) => (
-                <Button
-                  key={o}
-                  variant={choice === i ? "default" : "outline"}
-                  className="quiz-option"
-                  onClick={() => setChoice(i)}
-                  disabled={busy}
-                >
-                  <span className="option-letter">{"ABCD"[i]}</span>
-                  {o}
-                  {choice === i && <Check className="ml-auto" />}
-                </Button>
-              ))}
+              {activeQuestion.options.map((o, i) => {
+                const isSelected = feedback?.choice === i;
+                const isChecking = isSelected && feedback?.status === "checking";
+                const isCorrect = isSelected && feedback?.status === "correct";
+                const isWrong = isSelected && feedback?.status === "wrong";
+
+                return (
+                  <div key={o} className="relative">
+                    {isCorrect && (
+                      <span className="float-points pointer-events-none absolute -top-3 right-4 z-10 rounded-full bg-[#7ED321] px-2.5 py-0.5 text-xs font-bold text-[#09131f] shadow-lg">
+                        +{feedback.points}
+                      </span>
+                    )}
+                    <Button
+                      variant="outline"
+                      dir="auto"
+                      className={[
+                        "quiz-option w-full transition-colors",
+                        isChecking ? "border-primary/80 bg-primary/15 text-foreground" : "",
+                        isCorrect
+                          ? "border-[#7ED321] bg-[#7ED321]/20 text-foreground hover:bg-[#7ED321]/20"
+                          : "",
+                        isWrong
+                          ? "shake-wrong border-destructive bg-destructive/20 text-foreground hover:bg-destructive/20"
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                      onClick={() => void handleTap(activeQuestion.id, i)}
+                      disabled={locked}
+                    >
+                      <span className="option-letter">{"ABCD"[i]}</span>
+                      <span className="flex-1 text-start">{o}</span>
+                      {isChecking && <Loader2 className="ml-auto size-4 animate-spin text-primary" />}
+                      {isCorrect && <Check className="ml-auto size-5 text-[#7ED321]" />}
+                      {isWrong && <X className="ml-auto size-5 text-destructive" />}
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
             <div className="mt-8 flex items-center justify-between gap-4">
-              <span className="text-xs text-muted-foreground">
-                {game.player.name} <span className="text-primary mx-2">/</span>{" "}
+              <span dir="auto" className="text-xs text-muted-foreground">
+                {game.player.name} <span className="mx-2 text-primary">/</span>{" "}
                 {game.player.score.toLocaleString()} pts
               </span>
-              <Button
-                disabled={choice === null || busy}
-                onClick={async () => {
-                  if (choice === null) return;
-                  setBusy(true);
-                  setError(null);
-                  try {
-                    const result = await submit({ data: { code, questionId: q.id, choice } });
-                    if (result.error) {
-                      setError(result.error);
-                      await qc.invalidateQueries({ queryKey: ["play", code] });
-                      return;
-                    }
-                    setChoice(null);
-                    await qc.invalidateQueries({ queryKey: ["play", code] });
-                  } catch {
-                    setError("Could not submit. Refresh to check your answer before trying again.");
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                {busy ? "Submitting…" : "Submit answer"}
-                <ArrowRight />
-              </Button>
+              <span className="text-xs text-muted-foreground">
+                {feedback?.status === "checking"
+                  ? "Checking answer…"
+                  : feedback
+                    ? "Next question…"
+                    : "Tap an option to answer"}
+              </span>
             </div>
           </>
         ) : null}

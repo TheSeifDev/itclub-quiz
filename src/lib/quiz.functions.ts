@@ -3,7 +3,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type { NeonBatchResult } from "./neon.server";
 import { verifyAdminPassword } from "./admin-password.server";
-import { answerSchema, codeSchema, nameSchema } from "./quiz-rules";
+import { answerSchema, codeSchema, nameSchema, normalizeNameKey } from "./quiz-rules";
 import {
   identity,
   requireAdmin,
@@ -13,6 +13,9 @@ import {
   safe,
   companies,
   sessionView,
+  sessionLeaderboardRows,
+  globalLeaderboardRows,
+  isGlobalLeaderboardReleased,
   playerId,
   neonQuery,
   neonExecute,
@@ -247,8 +250,25 @@ export const hostAction = createServerFn({ method: "POST" })
       return true;
     }),
   );
+export const getStudentStatus = createServerFn({ method: "GET" }).handler(() =>
+  safe(async () => {
+    const cookie = await identity();
+    const sid = cookie.data.studentId;
+    if (!sid) return null;
+    const { rows } = await neonQuery(
+      "select id, display_name from public.students where id=$1 limit 1",
+      [sid],
+    );
+    const row = rows[0];
+    if (!row) {
+      await cookie.update({ studentId: undefined });
+      return null;
+    }
+    return { id: String(row["id"]), name: String(row["display_name"]) };
+  }),
+);
 export const joinSession = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ code: codeSchema, name: nameSchema }).strict().parse(d))
+  .inputValidator((d) => z.object({ code: codeSchema, name: nameSchema.optional() }).strict().parse(d))
   .handler(({ data }) =>
     safe(async () => {
       const cookie = await identity();
@@ -260,13 +280,47 @@ export const joinSession = createServerFn({ method: "POST" })
         60 * 1000,
         "Too many join attempts. Try again in a moment.",
       );
+
+      let studentId = cookie.data.studentId;
+      let displayName: string | undefined;
+
+      if (studentId) {
+        const existingStudent = await neonQuery(
+          "select id, display_name from public.students where id=$1 limit 1",
+          [studentId],
+        );
+        const row = existingStudent.rows[0];
+        if (row) {
+          studentId = String(row["id"]);
+          displayName = String(row["display_name"]);
+        } else {
+          studentId = undefined;
+        }
+      }
+
+      if (!studentId) {
+        if (!data.name) throw new PublicError("Enter your name.");
+        const nameKey = normalizeNameKey(data.name);
+        const insertedStudent = await neonExecute(
+          "insert into public.students(display_name, name_key) values($1, $2) on conflict (name_key) do nothing returning id, display_name",
+          [data.name, nameKey],
+        );
+        const st = insertedStudent.rows[0];
+        if (!st) throw new PublicError("That name is already taken. Choose another name.");
+        studentId = String(st["id"]);
+        displayName = String(st["display_name"]);
+      }
+
       const { rows } = await neonExecute(
-        "insert into players(session_id,name) select s.id,$2 from sessions s where s.code=$1 and s.status='open' and now()<s.ends_at and (select count(*) from players p where p.session_id=s.id)<$3 on conflict do nothing returning id",
-        [data.code, data.name, MAX_PLAYERS_PER_SESSION],
+        "insert into public.players(session_id,student_id,name) select s.id,$2,$3 from sessions s where s.code=$1 and s.status='open' and now()<s.ends_at and (select count(*) from players p where p.session_id=s.id)<$4 on conflict do nothing returning id",
+        [data.code, studentId, displayName, MAX_PLAYERS_PER_SESSION],
       );
       const id = rows[0]?.["id"];
-      if (!id) throw new PublicError("That name is taken, or this round has closed.");
-      await cookie.update({ players: { ...cookie.data.players, [data.code]: String(id) } });
+      if (!id) throw new PublicError("This round has closed, or you already joined.");
+      await cookie.update({
+        studentId,
+        players: { ...cookie.data.players, [data.code]: String(id) },
+      });
       invalidatePublicCache(data.code);
       return String(id);
     }),
@@ -283,8 +337,21 @@ export const getPlay = createServerFn({ method: "GET" })
         [view.companyId, id],
       );
       const player = await neonQuery(
-        "select p.name,p.score,(select count(*)+1 from players other where other.session_id=p.session_id and (other.score>p.score or (other.score=p.score and (other.started_at,other.id)<(p.started_at,p.id)))) as rank from players p where p.id=$1",
-        [id],
+        `with player_times as (
+           select p.id, p.session_id, p.name, p.score, p.started_at,
+                  coalesce(sum(greatest(0, extract(epoch from (a.answered_at - p.started_at)))), 0) as total_time
+           from public.players p
+           left join public.answers a on a.player_id = p.id
+           where p.session_id = $2
+           group by p.id, p.session_id, p.name, p.score, p.started_at
+         ),
+         ranked as (
+           select id, name, score,
+                  row_number() over (order by score desc, total_time asc, started_at asc, id asc) as rank
+           from player_times
+         )
+         select name, score, rank from ranked where id = $1`,
+        [id, view.id],
       );
       return {
         session: view,
@@ -292,7 +359,7 @@ export const getPlay = createServerFn({ method: "GET" })
           id,
           name: String(player.rows[0]?.["name"]),
           score: Number(player.rows[0]?.["score"]),
-          rank: Number(player.rows[0]?.["rank"]),
+          rank: view.leaderboardReleased ? Number(player.rows[0]?.["rank"]) : null,
         },
         questions: rows.map((q) => ({
           id: String(q["id"]),
@@ -315,8 +382,12 @@ export const submitAnswer = createServerFn({ method: "POST" })
         60 * 1000,
         "Too many submissions. Slow down and try again.",
       );
-      await neonExecute("select submit_quiz_answer($1,$2,$3)", [id, data.questionId, data.choice]);
-      return true;
+      const { rows } = await neonExecute(
+        "select submit_quiz_answer($1,$2,$3) as points",
+        [id, data.questionId, data.choice],
+      );
+      const points = Number(rows[0]?.["points"] ?? 0);
+      return { isCorrect: points > 0, points };
     }),
   );
 export const updateQuestion = createServerFn({ method: "POST" })
@@ -361,11 +432,12 @@ export const getHostPlayers = createServerFn({ method: "GET" })
     safe(async () => {
       await requireAdmin();
       const { rows } = await neonQuery(
-        "select p.id,p.name,p.score,(select count(*) from answers a where a.player_id=p.id) as answered from players p join sessions s on s.id=p.session_id where s.code=$1 order by p.score desc,p.started_at,p.id limit 500",
+        "select p.id,p.student_id,p.name,p.score,(select count(*) from answers a where a.player_id=p.id) as answered from players p join sessions s on s.id=p.session_id where s.code=$1 order by p.score desc,p.started_at,p.id limit 500",
         [data.code],
       );
       return rows.map((r) => ({
         id: String(r["id"]),
+        studentId: String(r["student_id"]),
         name: String(r["name"]),
         score: Number(r["score"]),
         answered: Number(r["answered"]),
@@ -382,6 +454,87 @@ export const removePlayer = createServerFn({ method: "POST" })
         { query: "delete from answers where player_id=$1", params: [data.playerId] },
         { query: "delete from players where id=$1", params: [data.playerId] },
       ]);
+      invalidatePublicCache();
+      return true;
+    }),
+  );
+export const releaseStudentName = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ studentId: z.string().uuid() }).strict().parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      await requireAdmin();
+      await neonExecute([
+        {
+          query:
+            "update sessions set winner_id=null where winner_id in (select id from players where student_id=$1)",
+          params: [data.studentId],
+        },
+        {
+          query:
+            "delete from answers where player_id in (select id from players where student_id=$1)",
+          params: [data.studentId],
+        },
+        { query: "delete from players where student_id=$1", params: [data.studentId] },
+        { query: "delete from students where id=$1", params: [data.studentId] },
+      ]);
+      invalidatePublicCache();
+      return true;
+    }),
+  );
+export const getHostSessionLeaderboard = createServerFn({ method: "GET" })
+  .inputValidator((d) => codeInput.parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      await requireAdmin();
+      const { rows } = await neonQuery(
+        "select id, winner_id, leaderboard_released from public.sessions where code=$1 limit 1",
+        [data.code],
+      );
+      const s = rows[0];
+      if (!s) throw new PublicError("Session not found.");
+      const leaders = await sessionLeaderboardRows(
+        String(s["id"]),
+        s["winner_id"] ? String(s["winner_id"]) : null,
+      );
+      return {
+        leaders,
+        leaderboardReleased: Boolean(s["leaderboard_released"]),
+      };
+    }),
+  );
+export const getHostGlobalLeaderboard = createServerFn({ method: "GET" }).handler(() =>
+  safe(async () => {
+    await requireAdmin();
+    const [leaders, released] = await Promise.all([
+      globalLeaderboardRows(),
+      isGlobalLeaderboardReleased(),
+    ]);
+    return { leaders, globalLeaderboardReleased: released };
+  }),
+);
+export const releaseSessionLeaderboard = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ code: codeSchema, released: z.boolean() }).strict().parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      await requireAdmin();
+      const { rowCount } = await neonExecute(
+        "update public.sessions set leaderboard_released=$2, show_leaderboard=$2 where code=$1",
+        [data.code, data.released],
+      );
+      if (!rowCount) throw new PublicError("Session not found.");
+      invalidatePublicCache(data.code);
+      return true;
+    }),
+  );
+export const releaseGlobalLeaderboard = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ released: z.boolean() }).strict().parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      await requireAdmin();
+      await neonExecute(
+        "update public.event_settings set global_leaderboard_released=$1 where id=1",
+        [data.released],
+      );
       invalidatePublicCache();
       return true;
     }),

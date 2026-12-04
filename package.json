@@ -19,6 +19,7 @@
     "cross-spawn": "7.1.2"
   },
   "dependencies": {
+    "@gsap/react": "^2.1.2",
     "@hookform/resolvers": "^5.2.2",
     "@neondatabase/serverless": "^1.2.2",
     "@radix-ui/react-accordion": "^1.2.12",
@@ -57,6 +58,7 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "embla-carousel-react": "^8.6.0",
+    "gsap": "^3.15.1",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.575.0",
     "qrcode.react": "^4.2.0",

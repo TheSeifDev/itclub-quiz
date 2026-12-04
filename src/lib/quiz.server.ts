@@ -19,6 +19,7 @@ export async function identity() {
     admin?: boolean;
     adminEmail?: string | undefined;
     adminDigest?: string | undefined;
+    studentId?: string | undefined;
     players?: Record<string, string>;
   }>({
     password: secret,
@@ -79,6 +80,64 @@ const SESSION_WITH_CODE_SQL =
 const LATEST_SESSION_SQL =
   "select s.*, c.name as company_name,to_json(s.ends_at) as ends_at_iso,(select count(*) from players p where p.session_id=s.id) as player_count from sessions s join companies c on c.id=s.company_id order by s.started_at desc nulls last,s.id desc limit 1";
 
+export async function sessionLeaderboardRows(
+  sessionId: string,
+  winnerId: string | null = null,
+): Promise<Ranking[]> {
+  const result = await neonQuery(
+    `select p.id, p.name, p.score, p.finished_at is not null as finished,
+            coalesce(sum(greatest(0, extract(epoch from (a.answered_at - p.started_at)))), 0) as total_time
+     from public.players p
+     left join public.answers a on a.player_id = p.id
+     where p.session_id = $1
+     group by p.id, p.name, p.score, p.finished_at, p.started_at
+     order by p.score desc, total_time asc, p.started_at asc, p.id asc
+     limit 10`,
+    [sessionId],
+  );
+  return result.rows.map((p, index) => ({
+    rank: index + 1,
+    name: String(p["name"]),
+    score: Number(p["score"]),
+    finished: Boolean(p["finished"]),
+    ...(winnerId && String(p["id"]) === winnerId ? { isWinner: true } : {}),
+  }));
+}
+
+export async function globalLeaderboardRows(): Promise<Ranking[]> {
+  const result = await neonQuery(
+    `with player_times as (
+       select p.id, p.student_id, p.score, p.started_at, p.finished_at,
+              coalesce(sum(greatest(0, extract(epoch from (a.answered_at - p.started_at)))), 0) as total_time
+       from public.players p
+       left join public.answers a on a.player_id = p.id
+       group by p.id, p.student_id, p.score, p.started_at, p.finished_at
+     )
+     select st.id, st.display_name as name,
+            coalesce(sum(pt.score), 0)::integer as score,
+            bool_and(pt.finished_at is not null) as finished,
+            coalesce(sum(pt.total_time), 0) as total_time
+     from public.students st
+     join player_times pt on pt.student_id = st.id
+     group by st.id, st.display_name
+     order by score desc, total_time asc, min(pt.started_at) asc, st.id asc
+     limit 10`,
+  );
+  return result.rows.map((p, index) => ({
+    rank: index + 1,
+    name: String(p["name"]),
+    score: Number(p["score"]),
+    finished: Boolean(p["finished"]),
+  }));
+}
+
+export async function isGlobalLeaderboardReleased(): Promise<boolean> {
+  const { rows } = await neonQuery(
+    "select global_leaderboard_released from public.event_settings where id=1 limit 1",
+  );
+  return Boolean(rows[0]?.["global_leaderboard_released"]);
+}
+
 export async function sessionView(code?: string): Promise<SessionView | null> {
   const { rows } = await neonQuery(
     code ? SESSION_WITH_CODE_SQL : LATEST_SESSION_SQL,
@@ -92,17 +151,13 @@ export async function sessionView(code?: string): Promise<SessionView | null> {
       : String(r["status"]);
   const id = String(r["id"]);
   const winnerId = r["winner_id"] ? String(r["winner_id"]) : null;
-  const result = await neonQuery(
-    "select id,name,score,finished_at is not null as finished from players where session_id=$1 order by score desc,started_at,id limit 10",
-    [id],
-  );
-  const leaders: Ranking[] = result.rows.map((p, index) => ({
-    rank: index + 1,
-    name: String(p["name"]),
-    score: Number(p["score"]),
-    finished: Boolean(p["finished"]),
-    ...(winnerId && String(p["id"]) === winnerId ? { isWinner: true } : {}),
-  }));
+  const leaderboardReleased = Boolean(r["leaderboard_released"]);
+  const globalLeaderboardReleased = await isGlobalLeaderboardReleased();
+
+  // Server-side secrecy: never query or return rankings unless released by host.
+  const leaders = leaderboardReleased ? await sessionLeaderboardRows(id, winnerId) : [];
+  const globalLeaders = globalLeaderboardReleased ? await globalLeaderboardRows() : [];
+
   let questions: Question[] = [];
   if (status === "revealing") {
     const qs = await neonQuery(
@@ -125,7 +180,10 @@ export async function sessionView(code?: string): Promise<SessionView | null> {
     status,
     endsAt: r["ends_at_iso"] ? String(r["ends_at_iso"]) : null,
     playerCount: Number(r["player_count"]),
+    leaderboardReleased,
+    globalLeaderboardReleased,
     leaders,
+    globalLeaders,
     questions,
     revealPosition: Number(r["reveal_position"]),
     showLeaderboard: Boolean(r["show_leaderboard"]),

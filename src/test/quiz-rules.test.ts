@@ -7,7 +7,9 @@ import {
   canAnswer,
   answerSchema,
   nameSchema,
+  normalizeNameKey,
 } from "@/lib/quiz-rules";
+
 describe("Event rules", () => {
   it("allows a fifteen minute round", () => expect(SESSION_SECONDS).toBe(900));
   it("has ten questions per round", () => expect(QUESTION_COUNT).toBe(10));
@@ -47,4 +49,8 @@ describe("Event rules", () => {
         score: 9999,
       }).success,
     ).toBe(false));
+  it("normalizes student name keys case-insensitively with NFKC", () => {
+    expect(normalizeNameKey("  Ａｌｉｃｅ\u200B ")).toBe("alice");
+    expect(normalizeNameKey("سيف\u202E طارق")).toBe("سيف طارق");
+  });
 });

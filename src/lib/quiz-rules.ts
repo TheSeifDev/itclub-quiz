@@ -10,6 +10,10 @@ export const codeSchema = z
 const INVISIBLE_OR_CONTROL =
   /[\u0000-\u001F\u007F\u00AD\u034F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
 
+export function normalizeNameKey(name: string): string {
+  return name.normalize("NFKC").replace(INVISIBLE_OR_CONTROL, "").trim().toLowerCase();
+}
+
 export const nameSchema = z
   .string()
   .transform((s) => s.normalize("NFKC").replace(INVISIBLE_OR_CONTROL, "").trim())
@@ -55,7 +59,10 @@ export type SessionView = {
   status: string;
   endsAt: string | null;
   playerCount: number;
+  leaderboardReleased: boolean;
+  globalLeaderboardReleased: boolean;
   leaders: Ranking[];
+  globalLeaders: Ranking[];
   questions: Question[];
   revealPosition: number;
   showLeaderboard: boolean;

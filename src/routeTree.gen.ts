@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as EventRouteImport } from './routes/event'
+import { Route as AdminLeaderboardPreviewRouteImport } from './routes/admin_.leaderboard-preview'
 import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as LeaderboardCodeRouteImport } from './routes/leaderboard.$code'
 import { Route as PlayCodeRouteImport } from './routes/play.$code'
@@ -29,6 +30,11 @@ const AdminRoute = AdminRouteImport.update({
 const EventRoute = EventRouteImport.update({
   id: '/event',
   path: '/event',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminLeaderboardPreviewRoute = AdminLeaderboardPreviewRouteImport.update({
+  id: '/admin_/leaderboard-preview',
+  path: '/admin/leaderboard-preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JoinCodeRoute = JoinCodeRouteImport.update({
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/event': typeof EventRoute
+  '/admin/leaderboard-preview': typeof AdminLeaderboardPreviewRoute
   '/join/$code': typeof JoinCodeRoute
   '/leaderboard/$code': typeof LeaderboardCodeRoute
   '/play/$code': typeof PlayCodeRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/event': typeof EventRoute
+  '/admin/leaderboard-preview': typeof AdminLeaderboardPreviewRoute
   '/join/$code': typeof JoinCodeRoute
   '/leaderboard/$code': typeof LeaderboardCodeRoute
   '/play/$code': typeof PlayCodeRoute
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/event': typeof EventRoute
+  '/admin_/leaderboard-preview': typeof AdminLeaderboardPreviewRoute
   '/join/$code': typeof JoinCodeRoute
   '/leaderboard/$code': typeof LeaderboardCodeRoute
   '/play/$code': typeof PlayCodeRoute
@@ -78,6 +87,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/event'
+    | '/admin/leaderboard-preview'
     | '/join/$code'
     | '/leaderboard/$code'
     | '/play/$code'
@@ -86,6 +96,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/event'
+    | '/admin/leaderboard-preview'
     | '/join/$code'
     | '/leaderboard/$code'
     | '/play/$code'
@@ -94,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/event'
+    | '/admin_/leaderboard-preview'
     | '/join/$code'
     | '/leaderboard/$code'
     | '/play/$code'
@@ -103,6 +115,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   EventRoute: typeof EventRoute
+  AdminLeaderboardPreviewRoute: typeof AdminLeaderboardPreviewRoute
   JoinCodeRoute: typeof JoinCodeRoute
   LeaderboardCodeRoute: typeof LeaderboardCodeRoute
   PlayCodeRoute: typeof PlayCodeRoute
@@ -129,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/event'
       fullPath: '/event'
       preLoaderRoute: typeof EventRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/leaderboard-preview': {
+      id: '/admin_/leaderboard-preview'
+      path: '/admin/leaderboard-preview'
+      fullPath: '/admin/leaderboard-preview'
+      preLoaderRoute: typeof AdminLeaderboardPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/join/$code': {
@@ -159,6 +179,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   EventRoute: EventRoute,
+  AdminLeaderboardPreviewRoute: AdminLeaderboardPreviewRoute,
   JoinCodeRoute: JoinCodeRoute,
   LeaderboardCodeRoute: LeaderboardCodeRoute,
   PlayCodeRoute: PlayCodeRoute,

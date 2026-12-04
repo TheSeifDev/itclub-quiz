@@ -110,16 +110,23 @@ async function main() {
   const fns = loadServerFnIds();
   for (const name of [
     "getLobby",
+    "getSession",
     "getHost",
     "unlockHost",
     "startSession",
     "hostAction",
+    "getStudentStatus",
     "joinSession",
     "getPlay",
     "submitAnswer",
     "updateQuestion",
     "getHostPlayers",
     "removePlayer",
+    "releaseStudentName",
+    "getHostSessionLeaderboard",
+    "getHostGlobalLeaderboard",
+    "releaseSessionLeaderboard",
+    "releaseGlobalLeaderboard",
   ]) {
     assert(fns[name], `Missing serverFn id for ${name}`);
   }
@@ -175,13 +182,20 @@ async function main() {
     ["startSession", { companyId: "00000000-0000-4000-8000-000000000000" }],
     ["hostAction", { code: "ABC234", action: "close" }],
     ["removePlayer", { playerId: "00000000-0000-4000-8000-000000000000" }],
+    ["releaseStudentName", { studentId: "00000000-0000-4000-8000-000000000000" }],
+    ["releaseSessionLeaderboard", { code: "ABC234", released: true }],
+    ["releaseGlobalLeaderboard", { released: true }],
   ] as const) {
     const res = await callFn(fns[fnName]!, "POST", payload);
     assert(res.body.error || res.status >= 400, `Unauthenticated ${fnName} must fail`);
   }
   const unauthPlayers = await callFn(fns["getHostPlayers"]!, "GET", { code: "ABC234" });
   assert(unauthPlayers.body.error || unauthPlayers.status >= 400, "Unauthenticated getHostPlayers must fail");
-  console.log("PASS: All admin functions rejected without host session cookie");
+  const unauthSessionLb = await callFn(fns["getHostSessionLeaderboard"]!, "GET", { code: "ABC234" });
+  assert(unauthSessionLb.body.error || unauthSessionLb.status >= 400, "Unauthenticated getHostSessionLeaderboard must fail");
+  const unauthGlobalLb = await callFn(fns["getHostGlobalLeaderboard"]!, "GET");
+  assert(unauthGlobalLb.body.error || unauthGlobalLb.status >= 400, "Unauthenticated getHostGlobalLeaderboard must fail");
+  console.log("PASS: All admin functions (including leaderboard endpoints) rejected without host cookie");
 
   // 6. submitAnswer with missing/invalid cookie rejected
   const unauthSubmit = await callFn(fns["submitAnswer"]!, "POST", {
@@ -251,7 +265,7 @@ async function main() {
     const joined = await callFn<string>(fns["joinSession"]!, "POST", { code, name: playerName }, playerJar);
     assert(joined.body.value, `Join failed: ${joined.body.error}`);
 
-    // Duplicate name (case-insensitive) rejected
+    // Duplicate name (case-insensitive) rejected across the event (even without cookie)
     const dupJar = new CookieJar();
     const dupJoin = await callFn(
       fns["joinSession"]!,
@@ -261,6 +275,16 @@ async function main() {
     );
     assert(dupJoin.body.error, "Duplicate name must be rejected");
     console.log("PASS: Duplicate player name rejected");
+
+    // Public endpoints must return empty leaders/globalLeaders before host releases them
+    const preReleaseSession = await callFn<{ leaders: unknown[]; globalLeaders: unknown[]; leaderboardReleased: boolean }>(
+      fns["getSession"]!,
+      "GET",
+      { code },
+    );
+    assert.equal(preReleaseSession.body.value?.leaderboardReleased, false);
+    assert.equal(preReleaseSession.body.value?.leaders.length, 0, "Public getSession leaked leaders before release");
+    console.log("PASS: Public getSession hides rankings before release");
 
     // Token from this session cannot act on another session code
     const otherCode = code === "ZZZZZ9" ? "ZZZZZ8" : "ZZZZZ9";
@@ -288,15 +312,36 @@ async function main() {
     assert(qId, "Missing first question id");
     console.log("PASS: No correct_index leaked in getPlay");
 
-    // 20 parallel duplicate answers for the same question -> exactly 1 succeeds!
+    // 20 parallel duplicate answers for the same question -> exactly 1 succeeds, returning only { isCorrect, points }!
     const parallel = await Promise.all(
       Array.from({ length: 20 }, () =>
-        callFn<boolean>(fns["submitAnswer"]!, "POST", { code, questionId: qId, choice: 0 }, playerJar),
+        callFn<{ isCorrect: boolean; points: number }>(
+          fns["submitAnswer"]!,
+          "POST",
+          { code, questionId: qId, choice: 0 },
+          playerJar,
+        ),
       ),
     );
-    const successes = parallel.filter((r) => r.body.value === true).length;
-    assert.equal(successes, 1, `Expected exactly 1 success out of 20 parallel submits, got ${successes}`);
-    console.log("PASS: 20 parallel duplicate answers -> exactly 1 scored");
+    const winningReplies = parallel.filter((r) => r.body.value && typeof r.body.value.isCorrect === "boolean");
+    assert.equal(winningReplies.length, 1, `Expected exactly 1 success out of 20 parallel submits, got ${winningReplies.length}`);
+    const ansKeys = Object.keys(winningReplies[0]!.body.value!).sort();
+    assert.deepEqual(ansKeys, ["isCorrect", "points"], `Unexpected keys in submitAnswer: ${ansKeys.join(",")}`);
+    console.log("PASS: 20 parallel duplicate answers -> 1 scored, returns only { isCorrect, points }");
+
+    // Start second session with another company -> same student cookie joins with one tap (no name)
+    const companies = lobby.body.value?.companies.filter((c) => c.questionCount === 10) ?? [];
+    if (companies.length >= 2) {
+      const secondCompany = companies.find((c) => c.id !== company.id)!;
+      const secondStart = await callFn<string>(fns["startSession"]!, "POST", { companyId: secondCompany.id }, adminJar);
+      const code2 = secondStart.body.value!;
+      const statusCheck = await callFn<{ id: string; name: string } | null>(fns["getStudentStatus"]!, "GET", undefined, playerJar);
+      assert.equal(statusCheck.body.value?.name, playerName, "getStudentStatus should recognize returning student");
+      const oneTapJoin = await callFn<string>(fns["joinSession"]!, "POST", { code: code2 }, playerJar);
+      assert(oneTapJoin.body.value, `One-tap rejoin failed: ${oneTapJoin.body.error}`);
+      await callFn(fns["hostAction"]!, "POST", { code: code2, action: "close" }, adminJar);
+      console.log("PASS: Returning student cookie reuses student across sessions with one tap");
+    }
 
     // Close round -> submitAnswer rejected
     await callFn(fns["hostAction"]!, "POST", { code, action: "close" }, adminJar);

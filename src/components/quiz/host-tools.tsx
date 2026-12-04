@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Pencil, Trash2, X } from "lucide-react";
+import { Check, Pencil, Trash2, UserX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorNote } from "./shared";
-import { getHostPlayers, removePlayer, updateQuestion } from "@/lib/quiz.functions";
+import { getHostPlayers, releaseStudentName, removePlayer, updateQuestion } from "@/lib/quiz.functions";
 import { POLL_MS } from "@/lib/quiz-rules";
 
 type HostQuestion = {
@@ -127,6 +127,7 @@ function QuestionRow({ q }: { q: HostQuestion }) {
 function Players({ code }: { code: string | null }) {
   const list = useServerFn(getHostPlayers);
   const remove = useServerFn(removePlayer);
+  const releaseName = useServerFn(releaseStudentName);
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const players = useQuery({
@@ -143,16 +144,17 @@ function Players({ code }: { code: string | null }) {
       <ErrorNote message={players.data?.error || error} />
       <p className="mb-3 text-sm text-muted-foreground">Round {code} · {rows.length} players</p>
       {rows.map((p, i) => (
-        <div key={p.id} className="grid grid-cols-[2rem_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border py-3 text-sm">
+        <div key={p.id} className="grid grid-cols-[2rem_minmax(0,1fr)_auto_auto_auto] items-center gap-2 border-b border-border py-3 text-sm">
           <span className="text-muted-foreground">{i + 1}</span>
-          <span className="truncate font-medium">{p.name}</span>
+          <span dir="auto" className="truncate font-medium">{p.name}</span>
           <span className="text-muted-foreground">{p.score} pts · {p.answered}/10</span>
           <Button
             variant="ghost"
             size="icon"
+            title={`Kick ${p.name} from this round`}
             aria-label={`Remove ${p.name}`}
             onClick={async () => {
-              if (!confirm(`Remove ${p.name} from the leaderboard? Their answers are deleted.`)) return;
+              if (!confirm(`Remove ${p.name} from this round's leaderboard? Their answers are deleted.`)) return;
               setError(null);
               try {
                 const r = await remove({ data: { playerId: p.id } });
@@ -164,6 +166,25 @@ function Players({ code }: { code: string | null }) {
             }}
           >
             <Trash2 className="text-destructive" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            title={`Release ${p.name}'s name across the whole event`}
+            aria-label={`Release name ${p.name}`}
+            onClick={async () => {
+              if (!confirm(`Release ${p.name}'s name across the whole event? All their rounds and scores will be deleted so they can re-register.`)) return;
+              setError(null);
+              try {
+                const r = await releaseName({ data: { studentId: p.studentId } });
+                setError(r.error);
+              } catch {
+                setError("Unable to release this name. Please try again.");
+              }
+              await qc.invalidateQueries();
+            }}
+          >
+            <UserX className="text-amber-400" />
           </Button>
         </div>
       ))}

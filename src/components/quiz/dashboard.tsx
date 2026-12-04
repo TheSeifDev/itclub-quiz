@@ -32,8 +32,19 @@ import {
 } from "@/components/ui/select";
 import { Header, Footer, Countdown, Rankings, ErrorNote } from "./shared";
 import { HostTools } from "./host-tools";
+import { LeaderboardRevealStage } from "./leaderboard-reveal";
 import { lobbyQuery } from "@/lib/quiz-queries";
-import { getHost, unlockHost, lockHost, startSession, hostAction } from "@/lib/quiz.functions";
+import {
+  getHost,
+  getHostGlobalLeaderboard,
+  getHostSessionLeaderboard,
+  hostAction,
+  lockHost,
+  releaseGlobalLeaderboard,
+  releaseSessionLeaderboard,
+  startSession,
+  unlockHost,
+} from "@/lib/quiz.functions";
 export function Dashboard({ host = false }: { host?: boolean }) {
   const auth = useQuery({
     queryKey: ["host"],
@@ -58,12 +69,32 @@ export function Dashboard({ host = false }: { host?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [revealMode, setRevealMode] = useState<"company" | "global" | null>(null);
+  const [releasing, setReleasing] = useState(false);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const unlock = useServerFn(unlockHost),
     start = useServerFn(startSession),
     action = useServerFn(hostAction),
-    lock = useServerFn(lockHost);
+    lock = useServerFn(lockHost),
+    fetchSessionLb = useServerFn(getHostSessionLeaderboard),
+    fetchGlobalLb = useServerFn(getHostGlobalLeaderboard),
+    releaseSessionLb = useServerFn(releaseSessionLeaderboard),
+    releaseGlobalLb = useServerFn(releaseGlobalLeaderboard);
+
+  const hostSessionLb = useQuery({
+    queryKey: ["host-session-lb", session?.code],
+    queryFn: () => fetchSessionLb({ data: { code: session!.code } }),
+    enabled: host && unlocked === true && revealMode === "company" && !!session?.code,
+    retry: false,
+  });
+
+  const hostGlobalLb = useQuery({
+    queryKey: ["host-global-lb"],
+    queryFn: () => fetchGlobalLb(),
+    enabled: host && unlocked === true && revealMode === "global",
+    retry: false,
+  });
   useEffect(() => {
     setOrigin(window.location.origin);
     setHydrated(true);
@@ -188,8 +219,19 @@ export function Dashboard({ host = false }: { host?: boolean }) {
             />
             {!hydrated || lobby.isPending ? (
               <p className="py-12 text-center text-muted-foreground">Loading leaderboard…</p>
+            ) : eventSession?.leaderboardReleased ? (
+              <Rankings leaders={eventSession.leaders} />
+            ) : eventSession?.globalLeaderboardReleased ? (
+              <Rankings leaders={eventSession.globalLeaders} />
             ) : (
-              <Rankings leaders={eventSession?.leaders ?? []} />
+              <div className="flex min-h-48 flex-col items-center justify-center gap-2 text-center text-muted-foreground">
+                <Trophy className="size-8 text-primary/50" />
+                <p className="text-base font-medium text-foreground">
+                  {eventSession?.status === "open"
+                    ? "Round in progress — scan the QR code to join!"
+                    : "Final rankings are hidden until the host reveals them."}
+                </p>
+              </div>
             )}
           </section>
           {eventSession && origin && (
@@ -203,6 +245,40 @@ export function Dashboard({ host = false }: { host?: boolean }) {
           )}
         </div>
       </main>
+    );
+  }
+
+  if (host && unlocked === true && revealMode !== null) {
+    const isGlobal = revealMode === "global";
+    const leaders = isGlobal
+      ? (hostGlobalLb.data?.value?.leaders ?? [])
+      : (hostSessionLb.data?.value?.leaders ?? []);
+    const isReleased = isGlobal
+      ? Boolean(hostGlobalLb.data?.value?.globalLeaderboardReleased)
+      : Boolean(hostSessionLb.data?.value?.leaderboardReleased);
+
+    return (
+      <LeaderboardRevealStage
+        title={isGlobal ? "Global Championship Top 10" : `${session?.companyName ?? "Company"} Top 10`}
+        subtitle={isGlobal ? "GLOBAL LEADERBOARD · ALL COMPANIES" : `ROUND ${session?.code ?? ""}`}
+        leaders={leaders}
+        released={isReleased}
+        releasing={releasing}
+        onRelease={async () => {
+          setReleasing(true);
+          try {
+            if (isGlobal) {
+              await releaseGlobalLb({ data: { released: true } });
+            } else if (session?.code) {
+              await releaseSessionLb({ data: { code: session.code, released: true } });
+            }
+            await qc.invalidateQueries();
+          } finally {
+            setReleasing(false);
+          }
+        }}
+        onExit={() => setRevealMode(null)}
+      />
     );
   }
 
@@ -522,21 +598,28 @@ export function Dashboard({ host = false }: { host?: boolean }) {
                     </div>
                     <Button
                       variant="secondary"
-                      onClick={() => void doAction("leaderboard")}
+                      onClick={() => setRevealMode("company")}
                       disabled={busy}
                     >
                       <Trophy />
-                      Show Top 10
+                      Reveal Company Board
                     </Button>
                     <Button
                       onClick={() => void doAction("winner")}
-                      disabled={busy || !session.leaders.length}
+                      disabled={busy}
                     >
                       <Shuffle />
                       Random winner from Top 10
                     </Button>
                   </>
                 )}
+                <Button variant="outline" onClick={() => setRevealMode("global")} disabled={busy}>
+                  <Trophy />
+                  Reveal Global Board
+                </Button>
+                <Button asChild variant="outline">
+                  <Link to="/admin/leaderboard-preview">Preview GSAP</Link>
+                </Button>
                 <Button variant="ghost" onClick={() => void run(() => lock())}>
                   <LogOut />
                   Lock console
