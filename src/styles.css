@@ -316,6 +316,73 @@ h3,
   font-size: 12px;
   color: var(--primary);
 }
+.event-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 1600px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 56px);
+}
+.event-screen-company {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(2rem, 4vw, 3.8rem);
+  font-weight: 700;
+}
+.event-screen-layout {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 136px;
+  align-items: stretch;
+  gap: 24px;
+  min-height: calc(100vh - 220px);
+}
+.event-screen-board {
+  min-width: 0;
+  padding: 24px clamp(16px, 4vw, 48px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.event-screen-title {
+  margin: 0 0 12px;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 600;
+}
+.event-screen-board .ranking-row {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 18px;
+  padding: clamp(18px, 2.5vw, 28px) 0;
+}
+.event-screen-board .rank-avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 16px;
+}
+.event-screen-board .ranking-row .text-sm {
+  font-size: clamp(1.05rem, 2vw, 1.4rem);
+}
+.event-screen-board .ranking-row .display {
+  font-size: clamp(1.2rem, 2.5vw, 1.7rem);
+}
+.event-screen-qr {
+  align-self: start;
+  position: sticky;
+  top: 24px;
+  display: flex;
+  width: 136px;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 8px;
+  background: oklch(1 0 0);
+}
+.event-screen-qr svg {
+  display: block;
+  width: 120px;
+  height: 120px;
+}
 .rounds-section {
   margin-top: 40px;
 }
@@ -406,6 +473,46 @@ h3,
 @media (max-width: 540px) {
   .event-shell {
     padding: 0 16px;
+  }
+  .event-screen {
+    gap: 16px;
+    padding: 20px 12px;
+  }
+  .event-screen-layout {
+    grid-template-columns: minmax(0, 1fr) 96px;
+    gap: 12px;
+    min-height: calc(100vh - 160px);
+  }
+  .event-screen-board {
+    padding: 16px 12px;
+  }
+  .event-screen-title {
+    font-size: 1.5rem;
+  }
+  .event-screen-board .ranking-row {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 14px 0;
+  }
+  .event-screen-board .rank-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+  .event-screen-board .ranking-row .text-sm {
+    font-size: 0.9rem;
+  }
+  .event-screen-board .ranking-row .display {
+    font-size: 0.95rem;
+  }
+  .event-screen-qr {
+    position: static;
+    width: 96px;
+    padding: 6px;
+  }
+  .event-screen-qr svg {
+    width: 84px;
+    height: 84px;
   }
   .event-header {
     height: 80px;

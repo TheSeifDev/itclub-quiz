@@ -51,6 +51,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
   const companies = data?.value?.companies ?? [];
   const [selected, setSelected] = useState("");
   const [origin, setOrigin] = useState("");
+  const [hydrated, setHydrated] = useState(false);
   const [copied, setCopied] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +66,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
     lock = useServerFn(lockHost);
   useEffect(() => {
     setOrigin(window.location.origin);
+    setHydrated(true);
   }, []);
   const company = companies.find((c) => c.id === (selected || session?.companyId)) ?? companies[0];
   const currentName = session?.companyName ?? company?.name ?? "Company round";
@@ -158,6 +160,52 @@ export function Dashboard({ host = false }: { host?: boolean }) {
           <ErrorNote message="Could not load the host console. Please try again." />
         </main>
       </div>
+    );
+  }
+
+  if (!host) {
+    const eventSession = hydrated ? session : null;
+    return (
+      <main className="event-screen">
+        {eventSession && (
+          <h1 className="event-screen-company">
+            {eventSession.companyName.replace(" (sample)", "")}
+          </h1>
+        )}
+        <div className="event-screen-layout">
+          <section className="event-screen-board" aria-labelledby="event-leaderboard-title">
+            <h2 id="event-leaderboard-title" className="event-screen-title">
+              Leaderboard
+            </h2>
+            <ErrorNote
+              message={
+                hydrated
+                  ? lobby.isError
+                    ? "Could not load the leaderboard."
+                    : (data?.error ?? null)
+                  : null
+              }
+            />
+            {!hydrated || lobby.isPending ? (
+              <p className="py-12 text-center text-muted-foreground">Loading leaderboard…</p>
+            ) : (
+              <Rankings
+                leaders={eventSession?.leaders ?? []}
+                winnerId={eventSession?.winnerId ?? null}
+              />
+            )}
+          </section>
+          {eventSession && origin && (
+            <aside className="event-screen-qr">
+              <QRCodeSVG
+                value={`${origin}/join/${eventSession.code}`}
+                size={120}
+                title="Scan to join the quiz"
+              />
+            </aside>
+          )}
+        </div>
+      </main>
     );
   }
 
