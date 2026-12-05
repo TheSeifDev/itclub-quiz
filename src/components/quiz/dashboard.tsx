@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -108,7 +108,47 @@ export function Dashboard({ host = false }: { host?: boolean }) {
     setOrigin(window.location.origin);
     setHydrated(true);
   }, []);
+
+  // Host (admin) selection: broadcast the chosen company so the separate /event
+  // screen can show it before a round starts.
+  const selectionChannelRef = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    if (host && typeof window !== "undefined" && "BroadcastChannel" in window) {
+      selectionChannelRef.current = new BroadcastChannel("itclub-admin-selection");
+      selectionChannelRef.current.postMessage({ companyId: selected || null });
+      try {
+        if (selected) window.localStorage.setItem("itclub-admin-selected-company", selected);
+      } catch {
+        // storage may be unavailable; the event screen falls back to the live session
+      }
+    }
+    return () => {
+      selectionChannelRef.current?.close();
+      selectionChannelRef.current = null;
+    };
+  }, [host, selected]);
+
+  // Event screen: listen for the host's selected company so it can be displayed
+  // (with its QR) even before the host starts the round.
+  const [eventSelected, setEventSelected] = useState("");
+  useEffect(() => {
+    if (host || typeof window === "undefined" || !("BroadcastChannel" in window)) return;
+    const channel = new BroadcastChannel("itclub-admin-selection");
+    channel.onmessage = (e: MessageEvent<{ companyId?: string | null }>) => {
+      setEventSelected(e.data?.companyId ?? "");
+    };
+    // Also pick up the current selection if the host already chose one.
+    try {
+      setEventSelected(window.localStorage.getItem("itclub-admin-selected-company") ?? "");
+    } catch {
+      // ignore
+    }
+    return () => channel.close();
+  }, [host]);
+
   const company = companies.find((c) => c.id === (selected || session?.companyId)) ?? companies[0];
+  const eventCompany =
+    companies.find((c) => c.id === (eventSelected || session?.companyId)) ?? null;
   const currentName = session?.companyName ?? company?.name ?? "Company round";
   const cleanName = currentName.replace(" (sample)", "");
   async function run(fn: () => Promise<{ error: string | null }>) {
@@ -205,11 +245,16 @@ export function Dashboard({ host = false }: { host?: boolean }) {
 
   if (!host) {
     const eventSession = hydrated ? session : null;
+    // Show the live session's company when a round is running; otherwise show the
+    // company the host has selected (if any) so the big screen is ready early.
+    const displayCompany = eventSession
+      ? { id: eventSession.companyId, name: eventSession.companyName, questionCount: 10 }
+      : eventCompany;
     return (
       <main className="event-screen">
-        {eventSession && (
+        {displayCompany && (
           <h1 className="event-screen-company">
-            {eventSession.companyName.replace(" (sample)", "")}
+            {displayCompany.name.replace(" (sample)", "")}
           </h1>
         )}
         <div className="event-screen-layout">
@@ -713,9 +758,6 @@ export function Dashboard({ host = false }: { host?: boolean }) {
                 <Button variant="outline" onClick={() => setRevealMode("global")} disabled={busy}>
                   <Trophy />
                   Reveal Global Board
-                </Button>
-                <Button asChild variant="outline">
-                  <Link to="/admin/leaderboard-preview">Preview GSAP</Link>
                 </Button>
                 <Button variant="ghost" onClick={() => void run(() => lock())}>
                   <LogOut />
