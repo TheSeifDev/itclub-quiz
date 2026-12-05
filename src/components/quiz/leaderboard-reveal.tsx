@@ -291,7 +291,6 @@ export function LeaderboardRevealStage({
       masterRef.current = gsap.timeline();
 
       gsap.set(
-<<<<<<< HEAD
         ".lb-row-item, .lb-podium-3, .lb-podium-2, .lb-podium-1, .lb-podium-1-block, .lb-podium-2-block, .lb-podium-3-block",
         { autoAlpha: 0 },
       );
@@ -299,12 +298,6 @@ export function LeaderboardRevealStage({
         ".lb-stage-dim, .lb-spotlight, .lb-suspense, .lb-crown, .lb-glint, .lb-silver-sweep, .lb-ember, .lb-confetti-left, .lb-confetti-right",
         { autoAlpha: 0 },
       );
-=======
-        ".lb-row-item, .lb-podium-3, .lb-podium-3-block, .lb-podium-2, .lb-podium-2-block, .lb-podium-1, .lb-podium-1-block",
-        { autoAlpha: 0 },
-      );
-      gsap.set(".lb-stage-dim, .lb-spotlight, .lb-suspense, .lb-crown", { autoAlpha: 0 });
->>>>>>> 6f5520ffca7a8b284e1b2114fbc73eccee923b54
       gsap.set(".lb-rays", { autoAlpha: 0, rotation: 0 });
     },
     { scope: stageRef, dependencies: [replayNonce, total], revertOnUpdate: true },
