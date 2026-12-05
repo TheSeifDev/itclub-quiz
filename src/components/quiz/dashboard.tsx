@@ -20,6 +20,9 @@ import {
   LogOut,
   Square,
   ShieldCheck,
+  Pencil,
+  Plus,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +38,7 @@ import { HostTools } from "./host-tools";
 import { LeaderboardRevealStage } from "./leaderboard-reveal";
 import { lobbyQuery } from "@/lib/quiz-queries";
 import {
+  createCompany,
   getHost,
   getHostGlobalLeaderboard,
   getHostSessionLeaderboard,
@@ -42,6 +46,7 @@ import {
   lockHost,
   releaseGlobalLeaderboard,
   releaseSessionLeaderboard,
+  renameCompany,
   startSession,
   unlockHost,
 } from "@/lib/quiz.functions";
@@ -71,12 +76,16 @@ export function Dashboard({ host = false }: { host?: boolean }) {
   const [password, setPassword] = useState("");
   const [revealMode, setRevealMode] = useState<"company" | "global" | null>(null);
   const [releasing, setReleasing] = useState(false);
+  const [companyEditMode, setCompanyEditMode] = useState<"rename" | "create" | null>(null);
+  const [companyDraft, setCompanyDraft] = useState("");
   const qc = useQueryClient();
   const navigate = useNavigate();
   const unlock = useServerFn(unlockHost),
     start = useServerFn(startSession),
     action = useServerFn(hostAction),
     lock = useServerFn(lockHost),
+    renameCo = useServerFn(renameCompany),
+    createCo = useServerFn(createCompany),
     fetchSessionLb = useServerFn(getHostSessionLeaderboard),
     fetchGlobalLb = useServerFn(getHostGlobalLeaderboard),
     releaseSessionLb = useServerFn(releaseSessionLeaderboard),
@@ -345,6 +354,94 @@ export function Dashboard({ host = false }: { host?: boolean }) {
             <Check className="mr-2 inline size-4" />
             {company?.questionCount ?? 0} questions ready · 15 minutes
           </div>
+          {companyEditMode === null ? (
+            <div className="flex flex-wrap gap-2 pb-0.5">
+              {company && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setCompanyDraft(company.name.replace(" (sample)", ""));
+                    setCompanyEditMode("rename");
+                  }}
+                >
+                  <Pencil className="size-3.5" />
+                  Rename
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setCompanyDraft("");
+                  setCompanyEditMode("create");
+                }}
+              >
+                <Plus className="size-3.5" />
+                New company
+              </Button>
+            </div>
+          ) : (
+            <form
+              className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const trimmed = companyDraft.trim();
+                if (!trimmed) {
+                  setError("Enter a company name.");
+                  return;
+                }
+                if (companyEditMode === "rename" && company) {
+                  await run(() => renameCo({ data: { companyId: company.id, name: trimmed } }));
+                  setCompanyEditMode(null);
+                } else if (companyEditMode === "create") {
+                  setBusy(true);
+                  setError(null);
+                  try {
+                    const res = await createCo({ data: { name: trimmed } });
+                    if (res.error) {
+                      setError(res.error);
+                    } else if (res.value) {
+                      setSelected(res.value);
+                      setCompanyEditMode(null);
+                      await qc.invalidateQueries();
+                    }
+                  } catch {
+                    setError("Unable to create company. Please try again.");
+                  } finally {
+                    setBusy(false);
+                  }
+                }
+              }}
+            >
+              <Input
+                dir="auto"
+                value={companyDraft}
+                onChange={(e) => setCompanyDraft(e.target.value)}
+                maxLength={60}
+                placeholder={companyEditMode === "rename" ? "Company name" : "New company name"}
+                className="h-9 w-56"
+                autoFocus
+              />
+              <Button type="submit" size="sm" disabled={busy}>
+                <Check className="size-3.5" />
+                {companyEditMode === "rename" ? "Save" : "Create"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setCompanyEditMode(null)}
+              >
+                <X className="size-3.5" />
+              </Button>
+            </form>
+          )}
         </div>
       )}
       <div className="lobby-grid">

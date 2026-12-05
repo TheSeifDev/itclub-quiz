@@ -67,7 +67,7 @@ export async function safe<T>(
 }
 export async function companies(): Promise<Company[]> {
   const { rows } = await neonQuery(
-    "select c.id,c.name,count(q.id) as question_count from companies c left join questions q on q.company_id=c.id group by c.id order by c.name limit 6",
+    "select c.id,c.name,count(q.id) as question_count from companies c left join questions q on q.company_id=c.id group by c.id order by c.name limit 50",
   );
   return rows.map((r) => ({
     id: String(r["id"]),

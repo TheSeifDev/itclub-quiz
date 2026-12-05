@@ -24,6 +24,12 @@ export const nameSchema = z
   )
   .refine((s) => s.length === 0 || /[\p{L}\p{N}]/u.test(s), "Name must include a letter or number")
   .pipe(z.string().min(1, "Enter your name").max(24, "Use 24 characters or fewer"));
+export const companyNameSchema = z
+  .string()
+  .transform((s) => s.normalize("NFKC").replace(INVISIBLE_OR_CONTROL, "").trim())
+  .refine((s) => !/[<>]/.test(s), "Invalid characters in company name")
+  .pipe(z.string().min(1, "Enter company name").max(60, "Use 60 characters or fewer"));
+
 export const answerSchema = z
   .object({
     code: codeSchema,

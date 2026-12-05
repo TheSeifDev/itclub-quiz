@@ -3,7 +3,13 @@ import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/serve
 import { z } from "zod";
 import type { NeonBatchResult } from "./neon.server";
 import { verifyAdminPassword } from "./admin-password.server";
-import { answerSchema, codeSchema, nameSchema, normalizeNameKey } from "./quiz-rules";
+import {
+  answerSchema,
+  codeSchema,
+  companyNameSchema,
+  nameSchema,
+  normalizeNameKey,
+} from "./quiz-rules";
 import {
   identity,
   requireAdmin,
@@ -512,5 +518,45 @@ export const releaseGlobalLeaderboard = createServerFn({ method: "POST" })
         [data.released],
       );
       return true;
+    }),
+  );
+export const renameCompany = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({ companyId: z.string().uuid(), name: companyNameSchema }).strict().parse(d),
+  )
+  .handler(({ data }) =>
+    safe(async () => {
+      await requireAdmin();
+      const { rowCount } = await neonExecute(
+        "update public.companies set name=$2 where id=$1",
+        [data.companyId, data.name],
+      );
+      if (!rowCount) throw new PublicError("Company not found.");
+      return true;
+    }),
+  );
+export const createCompany = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ name: companyNameSchema }).strict().parse(d))
+  .handler(({ data }) =>
+    safe(async () => {
+      await requireAdmin();
+      const { rows } = await neonExecute(
+        "insert into public.companies(name) values($1) returning id",
+        [data.name],
+      );
+      const companyId = rows[0]?.["id"] ? String(rows[0]["id"]) : null;
+      if (!companyId) throw new PublicError("Could not create company.");
+      const inserts = Array.from({ length: 10 }, (_, idx) => ({
+        query:
+          "insert into public.questions(company_id,text,options,correct_index,position) values($1,$2,$3::jsonb,0,$4)",
+        params: [
+          companyId,
+          `${data.name} — Question ${idx + 1}`,
+          JSON.stringify(["Option A", "Option B", "Option C", "Option D"]),
+          idx + 1,
+        ],
+      }));
+      await neonExecute<NeonBatchResult>(inserts);
+      return companyId;
     }),
   );
