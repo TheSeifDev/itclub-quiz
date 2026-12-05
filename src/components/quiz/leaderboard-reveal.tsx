@@ -204,12 +204,14 @@ export function LeaderboardRevealStage({
       masterRef.current?.kill();
       masterRef.current = gsap.timeline();
 
-      gsap.set(".lb-row-item, .lb-podium-3, .lb-podium-2, .lb-podium-1", {
-        autoAlpha: 0,
-      });
-      gsap.set(".lb-stage-dim, .lb-spotlight, .lb-suspense, .lb-crown", {
-        autoAlpha: 0,
-      });
+      gsap.set(
+        ".lb-row-item, .lb-podium-3, .lb-podium-2, .lb-podium-1, .lb-podium-1-block, .lb-podium-2-block, .lb-podium-3-block",
+        { autoAlpha: 0 },
+      );
+      gsap.set(
+        ".lb-stage-dim, .lb-spotlight, .lb-suspense, .lb-crown, .lb-glint, .lb-silver-sweep, .lb-ember, .lb-confetti-left, .lb-confetti-right",
+        { autoAlpha: 0 },
+      );
       gsap.set(".lb-rays", { autoAlpha: 0, rotation: 0 });
     },
     { scope: stageRef, dependencies: [replayNonce, total], revertOnUpdate: true },
@@ -408,6 +410,8 @@ export function LeaderboardRevealStage({
             type: isArabic ? "words" : "chars",
           });
           const targets = isArabic ? split.words : split.chars;
+          // Hide the split pieces immediately so the full name never flashes while the podium is still coming up
+          gsap.set(targets, { autoAlpha: 0 });
           tl.fromTo(
             targets,
             { autoAlpha: 0, y: 18, scale: 0.85 },
