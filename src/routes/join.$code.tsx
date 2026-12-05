@@ -47,7 +47,6 @@ function Join() {
         setError(r.error);
         return;
       }
-      localStorage.setItem(`itclub-player-${code}`, String(r.value));
       await navigate({ to: "/play/$code", params: { code } });
     } catch {
       setError("Could not join. Please try again.");
