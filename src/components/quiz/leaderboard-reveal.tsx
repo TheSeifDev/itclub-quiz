@@ -12,10 +12,10 @@ import {
   RotateCcw,
   Send,
   Sparkles,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SoundCornerToggle } from "./sound-controls";
+import { soundController } from "@/lib/soundController";
 import type { Ranking } from "@/lib/quiz-rules";
 
 if (typeof window !== "undefined") {
@@ -34,144 +34,6 @@ type Props = {
 
 const ARABIC_RE = /[\u0600-\u06FF]/;
 
-function createAudioEngine() {
-  let ctx: AudioContext | null = null;
-
-  function ensureCtx(): AudioContext | null {
-    if (typeof window === "undefined") return null;
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return null;
-    if (!ctx || ctx.state === "closed") {
-      ctx = new AudioCtx();
-    }
-    if (ctx.state === "suspended") {
-      void ctx.resume();
-    }
-    return ctx;
-  }
-
-  function noiseBurst(c: AudioContext, duration: number, freqStart: number, freqEnd: number, vol: number) {
-    const bufferSize = Math.floor(c.sampleRate * duration);
-    const buffer = c.createBuffer(1, bufferSize, c.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    const src = c.createBufferSource();
-    src.buffer = buffer;
-
-    const filter = c.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.Q.value = 1.8;
-    filter.frequency.setValueAtTime(freqStart, c.currentTime);
-    filter.frequency.exponentialRampToValueAtTime(freqEnd, c.currentTime + duration);
-
-    const gain = c.createGain();
-    gain.gain.setValueAtTime(vol, c.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
-
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(c.destination);
-    src.start();
-    src.stop(c.currentTime + duration);
-  }
-
-  function note(
-    c: AudioContext,
-    freq: number,
-    delay: number,
-    duration: number,
-    type: OscillatorType,
-    vol: number,
-    endFreq?: number,
-  ) {
-    const start = c.currentTime + delay;
-    const osc = c.createOscillator();
-    const gain = c.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, start);
-    if (endFreq) {
-      osc.frequency.exponentialRampToValueAtTime(endFreq, start + duration);
-    }
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(vol, start + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(gain);
-    gain.connect(c.destination);
-    osc.start(start);
-    osc.stop(start + duration + 0.02);
-  }
-
-  return {
-    play(enabled: boolean, kind: "row" | "bronze" | "silver" | "suspense" | "gold", rank = 10) {
-      if (!enabled) return;
-      const c = ensureCtx();
-      if (!c) return;
-      try {
-        if (kind === "row") {
-          // Subtle whoosh + rising bell chime pitch as rank nears 4
-          const pitchBoost = (10 - Math.min(10, Math.max(4, rank))) * 36;
-          noiseBurst(c, 0.18, 400, 1600, 0.045);
-          note(c, 520 + pitchBoost, 0.02, 0.28, "triangle", 0.09);
-          note(c, (520 + pitchBoost) * 1.5, 0.05, 0.25, "sine", 0.05);
-        } else if (kind === "bronze") {
-          // Deep impact + warm copper chord
-          note(c, 130, 0, 0.35, "sine", 0.18, 46);
-          noiseBurst(c, 0.22, 300, 1200, 0.05);
-          note(c, 329.63, 0.05, 0.55, "triangle", 0.09);
-          note(c, 415.3, 0.12, 0.55, "triangle", 0.08);
-          note(c, 493.88, 0.19, 0.65, "sine", 0.08);
-        } else if (kind === "silver") {
-          // Brushed metallic sweep + crystalline chord
-          noiseBurst(c, 0.35, 700, 3400, 0.06);
-          note(c, 150, 0.05, 0.3, "sine", 0.16, 55);
-          note(c, 440, 0.06, 0.6, "triangle", 0.09);
-          note(c, 554.37, 0.12, 0.6, "triangle", 0.09);
-          note(c, 659.25, 0.18, 0.7, "sine", 0.09);
-          note(c, 880, 0.24, 0.75, "sine", 0.06);
-        } else if (kind === "suspense") {
-          // Heartbeat sub pulses + rising tension sweep
-          [0, 0.45, 0.9, 1.3].forEach((t, idx) => {
-            note(c, 75 + idx * 8, t, 0.24, "sine", 0.16, 42);
-          });
-          note(c, 110, 0, 1.85, "sawtooth", 0.035, 290);
-          noiseBurst(c, 1.75, 220, 1800, 0.035);
-        } else {
-          // Stadium boom + triumphant major-9th fanfare + sparkle cascade
-          note(c, 110, 0, 0.55, "sine", 0.25, 36);
-          noiseBurst(c, 0.45, 500, 4200, 0.07);
-          const fanfare = [
-            { f: 523.25, d: 0.02, len: 0.85 },
-            { f: 659.25, d: 0.1, len: 0.85 },
-            { f: 783.99, d: 0.18, len: 0.9 },
-            { f: 1046.5, d: 0.28, len: 1.15 },
-            { f: 1174.66, d: 0.38, len: 1.15 },
-          ];
-          fanfare.forEach(({ f, d, len }) => {
-            note(c, f, d, len, "triangle", 0.11);
-            note(c, f * 0.5, d, len, "sawtooth", 0.03);
-          });
-          // High sparkle chimes
-          [1567.98, 2093.0, 2637.02].forEach((f, idx) => {
-            note(c, f, 0.45 + idx * 0.09, 0.5, "sine", 0.045);
-          });
-        }
-      } catch {
-        // Ignore Web Audio errors on restricted devices
-      }
-    },
-    close() {
-      if (ctx && ctx.state !== "closed") {
-        void ctx.close();
-        ctx = null;
-      }
-    },
-  };
-}
-
 export function LeaderboardRevealStage({
   title,
   subtitle,
@@ -185,14 +47,6 @@ export function LeaderboardRevealStage({
   const masterRef = useRef<gsap.core.Timeline | null>(null);
   const loopTweensRef = useRef<gsap.core.Tween[]>([]);
   const reducedMotionRef = useRef(false);
-  const audioRef = useRef<ReturnType<typeof createAudioEngine> | null>(null);
-
-  useEffect(() => {
-    audioRef.current = createAudioEngine();
-    return () => {
-      audioRef.current?.close();
-    };
-  }, []);
 
   const sorted = useMemo(
     () => [...leaders].sort((a, b) => a.rank - b.rank).slice(0, 10),
@@ -203,9 +57,15 @@ export function LeaderboardRevealStage({
 
   const [revealedCount, setRevealedCount] = useState(0);
   const [autoPlay, setAutoPlay] = useState(false);
-  const [soundOn, setSoundOn] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
+
+  useEffect(() => {
+    soundController.resetRankCountdown(total || 10);
+    return () => {
+      soundController.stopCurrentAudio();
+    };
+  }, [total]);
 
   const isComplete = total > 0 && revealedCount >= total;
   const currentRank = revealedCount > 0 ? revealOrder[revealedCount - 1]?.rank ?? null : null;
@@ -231,14 +91,16 @@ export function LeaderboardRevealStage({
   }, []);
 
   const revealNext = useCallback(() => {
+    soundController.preloadAudio();
     setRevealedCount((c) => (c < total ? c + 1 : c));
   }, [total]);
 
   const replay = useCallback(() => {
     setAutoPlay(false);
     setRevealedCount(0);
+    soundController.resetRankCountdown(total || 10);
     setReplayNonce((n) => n + 1);
-  }, []);
+  }, [total]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -335,7 +197,7 @@ export function LeaderboardRevealStage({
       };
 
       if (rank >= 4) {
-        audioRef.current?.play(soundOn, "row", rank);
+        soundController.revealNextRank(rank);
         const rowSel = `.lb-row-${rank}`;
         const fromX = rank % 2 === 0 ? -90 : 90;
         if (reduced) {
@@ -361,7 +223,7 @@ export function LeaderboardRevealStage({
         }
         animateScore(`${rowSel} .lb-score-val`, entry.score, 0.85);
       } else if (rank === 3) {
-        audioRef.current?.play(soundOn, "bronze");
+        soundController.revealNextRank(3);
         if (reduced) {
           tl.fromTo(".lb-podium-3, .lb-podium-3-block", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 });
         } else {
@@ -392,7 +254,7 @@ export function LeaderboardRevealStage({
         }
         animateScore(".lb-podium-3 .lb-score-val", entry.score, 0.95);
       } else if (rank === 2) {
-        audioRef.current?.play(soundOn, "silver");
+        soundController.revealNextRank(2);
         if (reduced) {
           tl.fromTo(".lb-podium-2, .lb-podium-2-block", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 });
         } else {
@@ -429,14 +291,13 @@ export function LeaderboardRevealStage({
         animateScore(".lb-podium-2 .lb-score-val", entry.score, 0.95);
       } else if (rank === 1) {
         if (reduced) {
-          audioRef.current?.play(soundOn, "gold");
+          soundController.revealNextRank(1);
           tl.fromTo(".lb-podium-1, .lb-podium-1-block", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5 });
           tl.fromTo(".lb-crown", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 }, "<");
           animateScore(".lb-podium-1 .lb-score-val", entry.score, 0.4);
           return;
         }
 
-        audioRef.current?.play(soundOn, "suspense");
         tl.to(".lb-stage-dim", { autoAlpha: 0.78, duration: 0.45, ease: "power2.out" })
           .fromTo(
             ".lb-spotlight",
@@ -465,7 +326,9 @@ export function LeaderboardRevealStage({
             ease: "none",
           })
           .to(".lb-suspense", { autoAlpha: 0, scale: 1.4, duration: 0.2 })
-          .add(() => audioRef.current?.play(soundOn, "gold"))
+          .add(() => {
+            soundController.revealNextRank(1);
+          })
           .to(".lb-stage-dim", { autoAlpha: 0, duration: 0.45, ease: "power2.out" })
           .fromTo(
             ".lb-podium-1-block",
@@ -562,7 +425,7 @@ export function LeaderboardRevealStage({
     });
 
     runReveal();
-  }, [revealedCount, revealOrder, soundOn, contextSafe]);
+  }, [revealedCount, revealOrder, contextSafe]);
 
   const rank1 = sorted.find((r) => r.rank === 1);
   const rank2 = sorted.find((r) => r.rank === 2);
@@ -644,14 +507,6 @@ export function LeaderboardRevealStage({
           <Button size="sm" variant="outline" onClick={replay} title="Replay (R)">
             <RotateCcw className="size-4" />
             Replay
-          </Button>
-          <Button
-            size="sm"
-            variant={soundOn ? "default" : "outline"}
-            onClick={() => setSoundOn((s) => !s)}
-            title="Toggle sound effects"
-          >
-            {soundOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
           </Button>
           <Button size="sm" variant="outline" onClick={() => void toggleFullscreen()} title="Fullscreen (F)">
             {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
@@ -903,6 +758,7 @@ export function LeaderboardRevealStage({
           </>
         )}
       </main>
+      <SoundCornerToggle />
     </div>
   );
 }

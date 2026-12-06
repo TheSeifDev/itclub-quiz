@@ -7,6 +7,8 @@ import { playQuery, pageHead } from "@/lib/quiz-queries";
 import { codeSchema } from "@/lib/quiz-rules";
 import { submitAnswer } from "@/lib/quiz.functions";
 import { Header, Footer, Countdown, ErrorNote } from "@/components/quiz/shared";
+import { MemeStickerOverlay, SoundCornerToggle } from "@/components/quiz/sound-controls";
+import { soundController } from "@/lib/soundController";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/play/$code")({
@@ -52,6 +54,7 @@ function Play() {
 
   async function handleTap(questionId: string, optionIndex: number) {
     if (locked) return;
+    soundController.preloadAudio();
     setError(null);
     setFeedback({ questionId, choice: optionIndex, status: "checking" });
     try {
@@ -62,6 +65,8 @@ function Play() {
         await qc.invalidateQueries({ queryKey: ["play", code] });
         return;
       }
+
+      soundController.triggerAnswerReaction(result.value.isCorrect);
 
       if (result.value.isCorrect) {
         setFeedback({
@@ -205,6 +210,8 @@ function Play() {
         ) : null}
       </main>
       <Footer />
+      <MemeStickerOverlay />
+      <SoundCornerToggle />
     </div>
   );
 }
