@@ -7,7 +7,11 @@ import { playQuery, pageHead } from "@/lib/quiz-queries";
 import { codeSchema } from "@/lib/quiz-rules";
 import { submitAnswer } from "@/lib/quiz.functions";
 import { Header, Footer, Countdown, ErrorNote } from "@/components/quiz/shared";
-import { MemeStickerOverlay, SoundCornerToggle } from "@/components/quiz/sound-controls";
+import {
+  MemeStickerOverlay,
+  SoundCornerToggle,
+  WrongAnswerVideoModal,
+} from "@/components/quiz/sound-controls";
 import { soundController } from "@/lib/soundController";
 import { Button } from "@/components/ui/button";
 
@@ -66,24 +70,23 @@ function Play() {
         return;
       }
 
-      soundController.triggerAnswerReaction(result.value.isCorrect);
-
       if (result.value.isCorrect) {
+        soundController.triggerAnswerReaction(true);
         setFeedback({
           questionId,
           choice: optionIndex,
           status: "correct",
           points: result.value.points,
         });
+        advanceTimerRef.current = setTimeout(() => {
+          void qc.invalidateQueries({ queryKey: ["play", code] }).finally(() => {
+            setFeedback(null);
+          });
+        }, 1200);
       } else {
         setFeedback({ questionId, choice: optionIndex, status: "wrong" });
+        soundController.triggerWrongAnswerVideo();
       }
-
-      advanceTimerRef.current = setTimeout(() => {
-        void qc.invalidateQueries({ queryKey: ["play", code] }).finally(() => {
-          setFeedback(null);
-        });
-      }, 1200);
     } catch {
       setError("Could not submit. Refresh to check your answer before trying again.");
       setFeedback(null);
@@ -211,6 +214,13 @@ function Play() {
       </main>
       <Footer />
       <MemeStickerOverlay />
+      <WrongAnswerVideoModal
+        onDone={() => {
+          void qc.invalidateQueries({ queryKey: ["play", code] }).finally(() => {
+            setFeedback(null);
+          });
+        }}
+      />
       <SoundCornerToggle />
     </div>
   );

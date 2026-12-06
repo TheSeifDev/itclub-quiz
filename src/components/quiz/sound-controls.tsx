@@ -1,6 +1,7 @@
-import { useSyncExternalStore } from "react";
-import { Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Volume2, VolumeX, X } from "lucide-react";
 import { soundController } from "@/lib/soundController";
+import { Button } from "@/components/ui/button";
 
 export function useSoundController() {
   return useSyncExternalStore(
@@ -79,6 +80,91 @@ export function MemeStickerOverlay() {
         >
           {activeReaction.label}
         </span>
+      </div>
+    </div>
+  );
+}
+
+export function WrongAnswerVideoModal({ onDone }: { onDone?: () => void }) {
+  const { activeWrongVideo, muted, volume } = useSoundController();
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [needsTap, setNeedsTap] = useState(false);
+
+  useEffect(() => {
+    if (!activeWrongVideo) {
+      setNeedsTap(false);
+      return;
+    }
+    const video = videoRef.current;
+    if (!video) return;
+    video.volume = volume;
+    video.muted = muted;
+    const p = video.play();
+    if (p && typeof p.catch === "function") {
+      p.catch(() => {
+        setNeedsTap(true);
+      });
+    }
+  }, [activeWrongVideo, muted, volume]);
+
+  if (!activeWrongVideo) return null;
+
+  function finish() {
+    soundController.dismissWrongAnswerVideo();
+    onDone?.();
+  }
+
+  return (
+    <div
+      key={activeWrongVideo.id}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Wrong answer reaction"
+    >
+      <div className="animate-in zoom-in-95 fade-in duration-200 relative w-full max-w-[92vw] overflow-hidden rounded-2xl border border-destructive/60 bg-[#0b1322] p-3 shadow-[0_0_60px_rgba(239,68,68,0.35)] sm:max-w-md md:max-w-lg">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="eyebrow text-destructive">WRONG ANSWER</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={finish}
+            className="h-7 px-2.5 text-xs"
+          >
+            <X className="size-3.5" />
+            Skip / Close
+          </Button>
+        </div>
+
+        <div className="relative overflow-hidden rounded-xl bg-black">
+          <video
+            ref={videoRef}
+            src={activeWrongVideo.videoUrl}
+            autoPlay
+            playsInline
+            muted={muted}
+            onEnded={finish}
+            onError={finish}
+            className="max-h-[68vh] w-full object-contain"
+          />
+          {needsTap && (
+            <button
+              type="button"
+              onClick={() => {
+                const v = videoRef.current;
+                if (!v) return;
+                v.muted = false;
+                v.volume = volume;
+                void v.play().then(() => setNeedsTap(false));
+              }}
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 text-white"
+            >
+              <Volume2 className="size-10 text-[#22C5E8]" />
+              <span className="text-sm font-semibold">Tap to unmute & play</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

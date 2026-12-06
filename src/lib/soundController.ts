@@ -11,11 +11,17 @@ export type ActiveStickerReaction = {
   label: string;
 };
 
+export type ActiveWrongVideo = {
+  id: number;
+  videoUrl: string;
+};
+
 export type SoundControllerSnapshot = {
   muted: boolean;
   volume: number;
   currentRank: number;
   activeReaction: ActiveStickerReaction | null;
+  activeWrongVideo: ActiveWrongVideo | null;
 };
 
 const CORRECT_POOL: ReactionItem[] = [
@@ -35,15 +41,18 @@ const WRONG_POOL: ReactionItem[] = [
 ];
 
 const RANK_URLS = Array.from({ length: 10 }, (_, idx) => `/audio/ranks/${idx + 1}.mp3`);
+const WRONG_VIDEO_POOL = Array.from({ length: 5 }, (_, idx) => `/videos/wrong/${idx + 1}.mp4`);
 
 class SoundController {
   private currentRank = 10;
   private lastCorrectIndex = -1;
   private lastWrongIndex = -1;
+  private lastWrongVideoIndex = -1;
   private muted = false;
   private volume = 0.85;
   private currentAudio: HTMLAudioElement | null = null;
   private activeReaction: ActiveStickerReaction | null = null;
+  private activeWrongVideo: ActiveWrongVideo | null = null;
   private reactionSeq = 0;
   private preloaded = false;
   private audioCache = new Map<string, HTMLAudioElement>();
@@ -54,6 +63,7 @@ class SoundController {
     volume: 0.85,
     currentRank: 10,
     activeReaction: null,
+    activeWrongVideo: null,
   };
 
   private emit() {
@@ -62,6 +72,7 @@ class SoundController {
       volume: this.volume,
       currentRank: this.currentRank,
       activeReaction: this.activeReaction,
+      activeWrongVideo: this.activeWrongVideo,
     };
     for (const listener of this.listeners) {
       listener();
@@ -139,8 +150,34 @@ class SoundController {
       this.currentAudio.currentTime = 0;
       this.currentAudio = null;
     }
-    if (this.activeReaction) {
+    if (this.activeReaction || this.activeWrongVideo) {
       this.activeReaction = null;
+      this.activeWrongVideo = null;
+      this.emit();
+    }
+  }
+
+  triggerWrongAnswerVideo(): ActiveWrongVideo {
+    this.stopCurrentAudio();
+    let idx = Math.floor(Math.random() * WRONG_VIDEO_POOL.length);
+    if (WRONG_VIDEO_POOL.length > 1 && idx === this.lastWrongVideoIndex) {
+      idx =
+        (idx + 1 + Math.floor(Math.random() * (WRONG_VIDEO_POOL.length - 1))) %
+        WRONG_VIDEO_POOL.length;
+    }
+    this.lastWrongVideoIndex = idx;
+    const video: ActiveWrongVideo = {
+      id: ++this.reactionSeq,
+      videoUrl: WRONG_VIDEO_POOL[idx]!,
+    };
+    this.activeWrongVideo = video;
+    this.emit();
+    return video;
+  }
+
+  dismissWrongAnswerVideo() {
+    if (this.activeWrongVideo) {
+      this.activeWrongVideo = null;
       this.emit();
     }
   }

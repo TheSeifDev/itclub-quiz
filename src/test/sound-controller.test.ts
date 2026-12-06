@@ -31,4 +31,15 @@ describe("soundController", () => {
       prevWrong = nextWrong;
     }
   });
+
+  it("never repeats the exact same wrong-answer video twice in a row", () => {
+    let prev = soundController.triggerWrongAnswerVideo().videoUrl;
+    for (let i = 0; i < 20; i++) {
+      const next = soundController.triggerWrongAnswerVideo().videoUrl;
+      expect(next).not.toBe(prev);
+      prev = next;
+    }
+    soundController.dismissWrongAnswerVideo();
+    expect(soundController.getSnapshot().activeWrongVideo).toBeNull();
+  });
 });
