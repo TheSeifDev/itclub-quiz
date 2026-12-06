@@ -20,19 +20,77 @@ async function getServerEntry(): Promise<ServerEntry> {
 
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
-async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
+async function normalizeCatastrophicSsrResponse(
+  response: Response,
+  request: Request,
+): Promise<Response> {
   if (response.status < 500) return response;
+  if (isRequestAborted(request)) return abortedResponse();
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) return response;
 
-  const body = await response.clone().text();
+  let body: string;
+  try {
+    body = await response.clone().text();
+  } catch (error) {
+    if (isRequestAborted(request) || isAbortError(error)) return abortedResponse();
+    console.error(error);
+    return response;
+  }
   if (!isH3SwallowedErrorBody(body)) return response;
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  const captured = consumeLastCapturedError();
+  // A client disconnect (e.g. navigation, cancelled fetch, skipped media) surfaces
+  // here as "Error: aborted". That is a normal cancellation, not a server fault, so
+  // never render a noisy 500 page for it.
+  if (isAbortError(captured)) return abortedResponse();
+
+  console.error(captured ?? new Error(`h3 swallowed SSR error: ${body}`));
   return new Response(renderErrorPage(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
   });
+}
+
+// 499 "Client Closed Request": the socket is already gone, so an empty body avoids
+// ERR_STREAM_WRITE_AFTER_END / double-write when the runtime flushes the response.
+const ABORTED_STATUS = 499;
+
+function isRequestAborted(request: Request): boolean {
+  try {
+    return request.signal.aborted;
+  } catch {
+    return false;
+  }
+}
+
+function isAbortError(error: unknown, depth = 0): boolean {
+  if (!error || typeof error !== "object" || depth > 5) return false;
+  const candidate = error as {
+    name?: unknown;
+    code?: unknown;
+    message?: unknown;
+    cause?: unknown;
+  };
+  if (candidate.name === "AbortError" || candidate.name === "TimeoutError") return true;
+  if (
+    candidate.code === "ABORT_ERR" ||
+    candidate.code === "ECONNRESET" ||
+    candidate.code === "ERR_STREAM_PREMATURE_CLOSE"
+  ) {
+    return true;
+  }
+  if (
+    typeof candidate.message === "string" &&
+    /\b(aborted|abort|cancell?ed)\b/i.test(candidate.message)
+  ) {
+    return true;
+  }
+  return isAbortError(candidate.cause, depth + 1);
+}
+
+function abortedResponse(): Response {
+  return withSecurityHeaders(new Response(null, { status: ABORTED_STATUS }));
 }
 
 function isH3SwallowedErrorBody(body: string): boolean {
@@ -89,8 +147,11 @@ export default {
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
+      if (isRequestAborted(request)) return abortedResponse();
+      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response, request));
     } catch (error) {
+      // A cancelled client request must not be logged or answered as a 500.
+      if (isRequestAborted(request) || isAbortError(error)) return abortedResponse();
       console.error(error);
       return withSecurityHeaders(
         new Response(renderErrorPage(), {

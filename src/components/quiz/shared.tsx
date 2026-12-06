@@ -16,21 +16,35 @@ export function Header({ host = false }: { host?: boolean }) {
           <div className="eyebrow mt-1">Think fast. Go further.</div>
         </div>
       </Link>
-      {host && (
-        <Button asChild variant="outline" className="hidden sm:inline-flex">
-          <Link to="/event">
-            <ArrowUpRight />
-            Event screen
-          </Link>
+      <nav className="flex items-center gap-2">
+        <Button asChild variant="ghost" className="hidden sm:inline-flex">
+          <Link to="/it-club-questions">Questions</Link>
         </Button>
-      )}
+        {host && (
+          <Button asChild variant="outline" className="hidden sm:inline-flex">
+            <Link to="/event">
+              <ArrowUpRight />
+              Event screen
+            </Link>
+          </Button>
+        )}
+      </nav>
     </header>
   );
 }
 export function Footer() {
   return (
     <footer className="event-footer">
-      <span>Made for curious minds. Powered by IT Club.</span>
+      <span className="flex flex-wrap items-center gap-2">
+        <span>Made for curious minds. Powered by IT Club.</span>
+        <span className="text-primary">/</span>
+        <Link
+          to="/it-club-questions"
+          className="text-muted-foreground transition-colors hover:text-primary"
+        >
+          IT Club Questions
+        </Link>
+      </span>
       <span className="flex items-center gap-2">
         <span className="live-dot" /> UNIVERSITY EDITION <span className="text-primary">/</span>{" "}
         2026
