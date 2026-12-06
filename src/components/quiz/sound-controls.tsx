@@ -49,51 +49,15 @@ export function SoundCornerToggle() {
   );
 }
 
-export function MemeStickerOverlay() {
-  const { activeReaction } = useSoundController();
-  if (!activeReaction) return null;
-
-  return (
-    <div
-      key={activeReaction.id}
-      className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4"
-      aria-live="polite"
-    >
-      <div
-        className={[
-          "animate-in zoom-in-75 fade-in duration-200 flex flex-col items-center gap-2 rounded-3xl border px-6 py-4 shadow-2xl backdrop-blur-md",
-          activeReaction.isCorrect
-            ? "border-[#7ED321]/70 bg-[#0b1f16]/90 shadow-[0_0_55px_rgba(126,211,33,0.35)]"
-            : "border-destructive/70 bg-[#240d12]/90 shadow-[0_0_55px_rgba(239,68,68,0.35)]",
-        ].join(" ")}
-      >
-        <img
-          src={activeReaction.stickerUrl}
-          alt={activeReaction.label}
-          className="size-36 object-contain drop-shadow-lg sm:size-44"
-        />
-        <span
-          className={[
-            "display text-sm font-bold tracking-widest uppercase",
-            activeReaction.isCorrect ? "text-[#7ED321]" : "text-red-300",
-          ].join(" ")}
-        >
-          {activeReaction.label}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-export function WrongAnswerVideoModal({ onDone }: { onDone?: () => void }) {
-  const { activeWrongVideo, muted, volume } = useSoundController();
+export function AnswerVideoModal({ onDone }: { onDone?: () => void }) {
+  const { activeAnswerVideo, muted, volume } = useSoundController();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hasAdvancedRef = useRef(false);
   const [needsTap, setNeedsTap] = useState(false);
 
   useEffect(() => {
     hasAdvancedRef.current = false;
-    if (!activeWrongVideo) {
+    if (!activeAnswerVideo) {
       setNeedsTap(false);
       return;
     }
@@ -107,28 +71,43 @@ export function WrongAnswerVideoModal({ onDone }: { onDone?: () => void }) {
         setNeedsTap(true);
       });
     }
-  }, [activeWrongVideo, muted, volume]);
+  }, [activeAnswerVideo, muted, volume]);
 
-  if (!activeWrongVideo) return null;
+  if (!activeAnswerVideo) return null;
+
+  const isCorrect = activeAnswerVideo.isCorrect;
+  const accentText = isCorrect ? "text-[#7ED321]" : "text-destructive";
+  const accentBorder = isCorrect ? "border-[#7ED321]/60" : "border-destructive/60";
+  const accentGlow = isCorrect
+    ? "shadow-[0_0_60px_rgba(126,211,33,0.35)]"
+    : "shadow-[0_0_60px_rgba(239,68,68,0.35)]";
 
   function finish() {
     if (hasAdvancedRef.current) return;
     hasAdvancedRef.current = true;
-    soundController.dismissWrongAnswerVideo();
+    soundController.dismissAnswerVideo();
     onDone?.();
   }
 
   return (
     <div
-      key={activeWrongVideo.id}
+      key={activeAnswerVideo.id}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="Wrong answer reaction"
+      aria-label={isCorrect ? "Correct answer reaction" : "Wrong answer reaction"}
     >
-      <div className="animate-in zoom-in-95 fade-in duration-200 relative w-full max-w-[92vw] overflow-hidden rounded-2xl border border-destructive/60 bg-[#0b1322] p-3 shadow-[0_0_60px_rgba(239,68,68,0.35)] sm:max-w-md md:max-w-lg">
+      <div
+        className={[
+          "animate-in zoom-in-95 fade-in duration-200 relative w-full max-w-[92vw] overflow-hidden rounded-2xl border bg-[#0b1322] p-3 sm:max-w-md md:max-w-lg",
+          accentBorder,
+          accentGlow,
+        ].join(" ")}
+      >
         <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="eyebrow text-destructive">WRONG ANSWER</span>
+          <span className={`eyebrow ${accentText}`}>
+            {isCorrect ? "CORRECT ANSWER" : "WRONG ANSWER"}
+          </span>
           <Button
             type="button"
             size="sm"
@@ -144,7 +123,7 @@ export function WrongAnswerVideoModal({ onDone }: { onDone?: () => void }) {
         <div className="relative overflow-hidden rounded-xl bg-black">
           <video
             ref={videoRef}
-            src={activeWrongVideo.videoUrl}
+            src={activeAnswerVideo.videoUrl}
             autoPlay
             playsInline
             muted={muted}

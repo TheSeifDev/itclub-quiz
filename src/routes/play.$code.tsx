@@ -7,11 +7,7 @@ import { playQuery, pageHead } from "@/lib/quiz-queries";
 import { codeSchema } from "@/lib/quiz-rules";
 import { submitAnswer } from "@/lib/quiz.functions";
 import { Header, Footer, Countdown, ErrorNote } from "@/components/quiz/shared";
-import {
-  MemeStickerOverlay,
-  SoundCornerToggle,
-  WrongAnswerVideoModal,
-} from "@/components/quiz/sound-controls";
+import { AnswerVideoModal, SoundCornerToggle } from "@/components/quiz/sound-controls";
 import { soundController } from "@/lib/soundController";
 import { Button } from "@/components/ui/button";
 
@@ -40,13 +36,11 @@ function Play() {
   const [error, setError] = useState<string | null>(null);
   const submit = useServerFn(submitAnswer);
   const qc = useQueryClient();
-  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasAdvancedRef = useRef(false);
 
   useEffect(() => {
     return () => {
-      if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
-      soundController.dismissWrongAnswerVideo();
+      soundController.dismissAnswerVideo();
     };
   }, []);
 
@@ -82,16 +76,13 @@ function Play() {
       }
 
       if (result.value.isCorrect) {
-        soundController.triggerAnswerReaction(true);
+        soundController.triggerCorrectAnswerVideo();
         setFeedback({
           questionId,
           choice: optionIndex,
           status: "correct",
           points: result.value.points,
         });
-        advanceTimerRef.current = setTimeout(() => {
-          goToNextQuestion();
-        }, 1200);
       } else {
         setFeedback({ questionId, choice: optionIndex, status: "wrong" });
         soundController.triggerWrongAnswerVideo();
@@ -222,8 +213,7 @@ function Play() {
         ) : null}
       </main>
       <Footer />
-      <MemeStickerOverlay />
-      <WrongAnswerVideoModal onDone={goToNextQuestion} />
+      <AnswerVideoModal onDone={goToNextQuestion} />
       <SoundCornerToggle />
     </div>
   );

@@ -4,6 +4,7 @@ import { soundController } from "@/lib/soundController";
 describe("soundController", () => {
   beforeEach(() => {
     soundController.resetRankCountdown(10);
+    soundController.dismissAnswerVideo();
   });
 
   it("counts down sequentially from 10 to 1 and resets", () => {
@@ -16,22 +17,6 @@ describe("soundController", () => {
     expect(soundController.getCurrentRank()).toBe(10);
   });
 
-  it("never repeats the exact same reaction twice in a row", () => {
-    let prev = soundController.triggerAnswerReaction(true).stickerUrl;
-    for (let i = 0; i < 20; i++) {
-      const next = soundController.triggerAnswerReaction(true).stickerUrl;
-      expect(next).not.toBe(prev);
-      prev = next;
-    }
-
-    let prevWrong = soundController.triggerAnswerReaction(false).stickerUrl;
-    for (let i = 0; i < 20; i++) {
-      const nextWrong = soundController.triggerAnswerReaction(false).stickerUrl;
-      expect(nextWrong).not.toBe(prevWrong);
-      prevWrong = nextWrong;
-    }
-  });
-
   it("never repeats the exact same wrong-answer video twice in a row", () => {
     let prev = soundController.triggerWrongAnswerVideo().videoUrl;
     for (let i = 0; i < 20; i++) {
@@ -39,7 +24,23 @@ describe("soundController", () => {
       expect(next).not.toBe(prev);
       prev = next;
     }
-    soundController.dismissWrongAnswerVideo();
-    expect(soundController.getSnapshot().activeWrongVideo).toBeNull();
+    soundController.dismissAnswerVideo();
+    expect(soundController.getSnapshot().activeAnswerVideo).toBeNull();
+  });
+
+  it("never repeats the exact same correct-answer video twice in a row", () => {
+    const first = soundController.triggerCorrectAnswerVideo();
+    expect(first.isCorrect).toBe(true);
+    expect(first.videoUrl).toMatch(/^\/videos\/correct\/[1-5]\.mp4$/);
+
+    let prev = first.videoUrl;
+    for (let i = 0; i < 20; i++) {
+      const next = soundController.triggerCorrectAnswerVideo();
+      expect(next.isCorrect).toBe(true);
+      expect(next.videoUrl).not.toBe(prev);
+      prev = next.videoUrl;
+    }
+    soundController.dismissAnswerVideo();
+    expect(soundController.getSnapshot().activeAnswerVideo).toBeNull();
   });
 });

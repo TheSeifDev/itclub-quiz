@@ -250,6 +250,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
     const displayCompany = eventSession
       ? { id: eventSession.companyId, name: eventSession.companyName, questionCount: 10 }
       : eventCompany;
+    const showLiveBoard = eventSession?.status === "open";
     return (
       <main className="event-screen">
         {displayCompany && (
@@ -259,8 +260,13 @@ export function Dashboard({ host = false }: { host?: boolean }) {
         )}
         <div className="event-screen-layout">
           <section className="event-screen-board" aria-labelledby="event-leaderboard-title">
-            <h2 id="event-leaderboard-title" className="event-screen-title">
+            <h2 id="event-leaderboard-title" className="event-screen-title flex items-center gap-3">
               Leaderboard
+              {showLiveBoard && (
+                <span className="flex items-center gap-1.5 text-xs font-semibold tracking-widest text-success uppercase">
+                  <span className="live-dot" /> Live
+                </span>
+              )}
             </h2>
             <ErrorNote
               message={
@@ -273,17 +279,17 @@ export function Dashboard({ host = false }: { host?: boolean }) {
             />
             {!hydrated || lobby.isPending ? (
               <p className="py-12 text-center text-muted-foreground">Loading leaderboard…</p>
-            ) : eventSession?.leaderboardReleased ? (
-              <Rankings leaders={eventSession.leaders} />
+            ) : eventSession?.status === "open" ? (
+              <Rankings leaders={eventSession.liveLeaders} />
             ) : eventSession?.globalLeaderboardReleased ? (
               <Rankings leaders={eventSession.globalLeaders} />
+            ) : eventSession?.leaderboardReleased ? (
+              <Rankings leaders={eventSession.leaders} />
             ) : (
               <div className="flex min-h-48 flex-col items-center justify-center gap-2 text-center text-muted-foreground">
                 <Trophy className="size-8 text-primary/50" />
                 <p className="text-base font-medium text-foreground">
-                  {eventSession?.status === "open"
-                    ? "Round in progress — scan the QR code to join!"
-                    : "Final rankings are hidden until the host reveals them."}
+                  Final rankings are hidden until the host reveals them.
                 </p>
               </div>
             )}
@@ -659,7 +665,11 @@ export function Dashboard({ host = false }: { host?: boolean }) {
             <p className="mt-2 text-xs text-muted-foreground">
               A little friendly competition never hurt.
             </p>
-            <Rankings leaders={session?.leaders ?? []} />
+            <Rankings
+              leaders={
+                session?.status === "open" ? session.liveLeaders : (session?.leaders ?? [])
+              }
+            />
             {session && (
               <Button asChild variant="ghost" className="mt-2 w-full text-muted-foreground">
                 <Link to="/leaderboard/$code" params={{ code: session.code }}>

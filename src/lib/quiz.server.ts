@@ -154,8 +154,12 @@ export async function sessionView(code?: string): Promise<SessionView | null> {
   const leaderboardReleased = Boolean(r["leaderboard_released"]);
   const globalLeaderboardReleased = await isGlobalLeaderboardReleased();
 
-  // Server-side secrecy: never query or return rankings unless released by host.
+  // Server-side secrecy: final rankings stay hidden until released by the host.
+  // While a round is open, expose a live snapshot so the big screen and host
+  // console can follow the race in real time. Player pages stay locked via the
+  // separate `leaders` field, which only fills once `leaderboard_released` is set.
   const leaders = leaderboardReleased ? await sessionLeaderboardRows(id, winnerId) : [];
+  const liveLeaders = status === "open" ? await sessionLeaderboardRows(id, null) : [];
   const globalLeaders = globalLeaderboardReleased ? await globalLeaderboardRows() : [];
 
   let questions: Question[] = [];
@@ -183,6 +187,7 @@ export async function sessionView(code?: string): Promise<SessionView | null> {
     leaderboardReleased,
     globalLeaderboardReleased,
     leaders,
+    liveLeaders,
     globalLeaders,
     questions,
     revealPosition: Number(r["reveal_position"]),

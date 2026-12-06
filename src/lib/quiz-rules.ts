@@ -69,6 +69,7 @@ export type SessionView = {
   leaderboardReleased: boolean;
   globalLeaderboardReleased: boolean;
   leaders: Ranking[];
+  liveLeaders: Ranking[];
   globalLeaders: Ranking[];
   questions: Question[];
   revealPosition: number;

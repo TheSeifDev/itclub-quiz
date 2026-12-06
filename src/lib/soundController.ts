@@ -1,18 +1,6 @@
-export type ReactionItem = {
-  audioUrl: string;
-  stickerUrl: string;
-  label: string;
-};
-
-export type ActiveStickerReaction = {
+export type ActiveAnswerVideo = {
   id: number;
   isCorrect: boolean;
-  stickerUrl: string;
-  label: string;
-};
-
-export type ActiveWrongVideo = {
-  id: number;
   videoUrl: string;
 };
 
@@ -20,50 +8,30 @@ export type SoundControllerSnapshot = {
   muted: boolean;
   volume: number;
   currentRank: number;
-  activeReaction: ActiveStickerReaction | null;
-  activeWrongVideo: ActiveWrongVideo | null;
+  activeAnswerVideo: ActiveAnswerVideo | null;
 };
-
-const CORRECT_POOL: ReactionItem[] = [
-  { audioUrl: "/audio/correct/1.mp3", stickerUrl: "/stickers/correct/1.webp", label: "WOW!" },
-  { audioUrl: "/audio/correct/2.mp3", stickerUrl: "/stickers/correct/2.webp", label: "MLG PRO!" },
-  { audioUrl: "/audio/correct/3.mp3", stickerUrl: "/stickers/correct/3.webp", label: "+COIN!" },
-  { audioUrl: "/audio/correct/4.mp3", stickerUrl: "/stickers/correct/4.webp", label: "YIPPEE!" },
-  { audioUrl: "/audio/correct/5.mp3", stickerUrl: "/stickers/correct/5.webp", label: "TA-DA!" },
-];
-
-const WRONG_POOL: ReactionItem[] = [
-  { audioUrl: "/audio/wrong/1.mp3", stickerUrl: "/stickers/wrong/1.webp", label: "BRUH..." },
-  { audioUrl: "/audio/wrong/2.mp3", stickerUrl: "/stickers/wrong/2.webp", label: "EMOTIONAL DAMAGE" },
-  { audioUrl: "/audio/wrong/3.mp3", stickerUrl: "/stickers/wrong/3.webp", label: "SYSTEM ERROR" },
-  { audioUrl: "/audio/wrong/4.mp3", stickerUrl: "/stickers/wrong/4.webp", label: "SAD TROMBONE" },
-  { audioUrl: "/audio/wrong/5.mp3", stickerUrl: "/stickers/wrong/5.webp", label: "OH NO!" },
-];
 
 const RANK_URLS = Array.from({ length: 10 }, (_, idx) => `/audio/ranks/${idx + 1}.mp3`);
 const WRONG_VIDEO_POOL = Array.from({ length: 5 }, (_, idx) => `/videos/wrong/${idx + 1}.mp4`);
+const CORRECT_VIDEO_POOL = Array.from({ length: 5 }, (_, idx) => `/videos/correct/${idx + 1}.mp4`);
 
 class SoundController {
   private currentRank = 10;
-  private lastCorrectIndex = -1;
-  private lastWrongIndex = -1;
   private lastWrongVideoIndex = -1;
+  private lastCorrectVideoIndex = -1;
   private muted = false;
   private volume = 0.85;
   private currentAudio: HTMLAudioElement | null = null;
-  private activeReaction: ActiveStickerReaction | null = null;
-  private activeWrongVideo: ActiveWrongVideo | null = null;
-  private reactionSeq = 0;
+  private activeAnswerVideo: ActiveAnswerVideo | null = null;
+  private videoSeq = 0;
   private preloaded = false;
   private audioCache = new Map<string, HTMLAudioElement>();
   private listeners = new Set<() => void>();
-  private fallbackTimer: ReturnType<typeof setTimeout> | null = null;
   private snapshot: SoundControllerSnapshot = {
     muted: false,
     volume: 0.85,
     currentRank: 10,
-    activeReaction: null,
-    activeWrongVideo: null,
+    activeAnswerVideo: null,
   };
 
   private emit() {
@@ -71,8 +39,7 @@ class SoundController {
       muted: this.muted,
       volume: this.volume,
       currentRank: this.currentRank,
-      activeReaction: this.activeReaction,
-      activeWrongVideo: this.activeWrongVideo,
+      activeAnswerVideo: this.activeAnswerVideo,
     };
     for (const listener of this.listeners) {
       listener();
@@ -120,12 +87,7 @@ class SoundController {
   preloadAudio() {
     if (this.preloaded || typeof Audio === "undefined") return;
     this.preloaded = true;
-    const allUrls = [
-      ...RANK_URLS,
-      ...CORRECT_POOL.map((i) => i.audioUrl),
-      ...WRONG_POOL.map((i) => i.audioUrl),
-    ];
-    for (const url of allUrls) {
+    for (const url of RANK_URLS) {
       if (this.audioCache.has(url)) continue;
       try {
         const audio = new Audio(url);
@@ -139,10 +101,6 @@ class SoundController {
   }
 
   stopCurrentAudio() {
-    if (this.fallbackTimer) {
-      clearTimeout(this.fallbackTimer);
-      this.fallbackTimer = null;
-    }
     if (this.currentAudio) {
       this.currentAudio.onended = null;
       this.currentAudio.onerror = null;
@@ -150,34 +108,49 @@ class SoundController {
       this.currentAudio.currentTime = 0;
       this.currentAudio = null;
     }
-    if (this.activeReaction || this.activeWrongVideo) {
-      this.activeReaction = null;
-      this.activeWrongVideo = null;
+    if (this.activeAnswerVideo) {
+      this.activeAnswerVideo = null;
       this.emit();
     }
   }
 
-  triggerWrongAnswerVideo(): ActiveWrongVideo {
-    this.stopCurrentAudio();
-    let idx = Math.floor(Math.random() * WRONG_VIDEO_POOL.length);
-    if (WRONG_VIDEO_POOL.length > 1 && idx === this.lastWrongVideoIndex) {
-      idx =
-        (idx + 1 + Math.floor(Math.random() * (WRONG_VIDEO_POOL.length - 1))) %
-        WRONG_VIDEO_POOL.length;
+  private pickVideoIndex(pool: string[], lastIndex: number): number {
+    let idx = Math.floor(Math.random() * pool.length);
+    if (pool.length > 1 && idx === lastIndex) {
+      idx = (idx + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
     }
-    this.lastWrongVideoIndex = idx;
-    const video: ActiveWrongVideo = {
-      id: ++this.reactionSeq,
-      videoUrl: WRONG_VIDEO_POOL[idx]!,
+    return idx;
+  }
+
+  private triggerAnswerVideo(isCorrect: boolean): ActiveAnswerVideo {
+    this.stopCurrentAudio();
+    const pool = isCorrect ? CORRECT_VIDEO_POOL : WRONG_VIDEO_POOL;
+    const lastIndex = isCorrect ? this.lastCorrectVideoIndex : this.lastWrongVideoIndex;
+    const idx = this.pickVideoIndex(pool, lastIndex);
+    if (isCorrect) this.lastCorrectVideoIndex = idx;
+    else this.lastWrongVideoIndex = idx;
+
+    const video: ActiveAnswerVideo = {
+      id: ++this.videoSeq,
+      isCorrect,
+      videoUrl: pool[idx]!,
     };
-    this.activeWrongVideo = video;
+    this.activeAnswerVideo = video;
     this.emit();
     return video;
   }
 
-  dismissWrongAnswerVideo() {
-    if (this.activeWrongVideo) {
-      this.activeWrongVideo = null;
+  triggerCorrectAnswerVideo(): ActiveAnswerVideo {
+    return this.triggerAnswerVideo(true);
+  }
+
+  triggerWrongAnswerVideo(): ActiveAnswerVideo {
+    return this.triggerAnswerVideo(false);
+  }
+
+  dismissAnswerVideo() {
+    if (this.activeAnswerVideo) {
+      this.activeAnswerVideo = null;
       this.emit();
     }
   }
@@ -199,50 +172,6 @@ class SoundController {
 
     this.playUrl(`/audio/ranks/${rankToPlay}.mp3`);
     return rankToPlay;
-  }
-
-  triggerAnswerReaction(isCorrect: boolean): ActiveStickerReaction {
-    this.preloadAudio();
-    this.stopCurrentAudio();
-
-    const pool = isCorrect ? CORRECT_POOL : WRONG_POOL;
-    const lastIdx = isCorrect ? this.lastCorrectIndex : this.lastWrongIndex;
-
-    let idx = Math.floor(Math.random() * pool.length);
-    if (pool.length > 1 && idx === lastIdx) {
-      idx = (idx + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
-    }
-
-    if (isCorrect) this.lastCorrectIndex = idx;
-    else this.lastWrongIndex = idx;
-
-    const item = pool[idx]!;
-    const reaction: ActiveStickerReaction = {
-      id: ++this.reactionSeq,
-      isCorrect,
-      stickerUrl: item.stickerUrl,
-      label: item.label,
-    };
-
-    this.activeReaction = reaction;
-    this.emit();
-
-    const clearReaction = () => {
-      if (this.fallbackTimer) {
-        clearTimeout(this.fallbackTimer);
-        this.fallbackTimer = null;
-      }
-      if (this.activeReaction?.id === reaction.id) {
-        this.activeReaction = null;
-        this.emit();
-      }
-    };
-
-    const started = this.playUrl(item.audioUrl, clearReaction);
-    // Fallback dismissal if audio is muted/blocked or very short
-    this.fallbackTimer = setTimeout(clearReaction, started ? 4500 : 1200);
-
-    return reaction;
   }
 
   private playUrl(url: string, onDone?: () => void): boolean {
