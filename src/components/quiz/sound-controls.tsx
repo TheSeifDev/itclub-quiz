@@ -88,9 +88,11 @@ export function MemeStickerOverlay() {
 export function WrongAnswerVideoModal({ onDone }: { onDone?: () => void }) {
   const { activeWrongVideo, muted, volume } = useSoundController();
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const hasAdvancedRef = useRef(false);
   const [needsTap, setNeedsTap] = useState(false);
 
   useEffect(() => {
+    hasAdvancedRef.current = false;
     if (!activeWrongVideo) {
       setNeedsTap(false);
       return;
@@ -110,6 +112,8 @@ export function WrongAnswerVideoModal({ onDone }: { onDone?: () => void }) {
   if (!activeWrongVideo) return null;
 
   function finish() {
+    if (hasAdvancedRef.current) return;
+    hasAdvancedRef.current = true;
     soundController.dismissWrongAnswerVideo();
     onDone?.();
   }

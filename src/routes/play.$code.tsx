@@ -41,12 +41,22 @@ function Play() {
   const submit = useServerFn(submitAnswer);
   const qc = useQueryClient();
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasAdvancedRef = useRef(false);
 
   useEffect(() => {
     return () => {
       if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+      soundController.dismissWrongAnswerVideo();
     };
   }, []);
+
+  function goToNextQuestion() {
+    if (hasAdvancedRef.current) return;
+    hasAdvancedRef.current = true;
+    void qc.invalidateQueries({ queryKey: ["play", code] }).finally(() => {
+      setFeedback(null);
+    });
+  }
 
   const currentQuestion = game?.questions.find((q) => q.choice === null);
   const activeQuestion =
@@ -58,6 +68,7 @@ function Play() {
 
   async function handleTap(questionId: string, optionIndex: number) {
     if (locked) return;
+    hasAdvancedRef.current = false;
     soundController.preloadAudio();
     setError(null);
     setFeedback({ questionId, choice: optionIndex, status: "checking" });
@@ -79,9 +90,7 @@ function Play() {
           points: result.value.points,
         });
         advanceTimerRef.current = setTimeout(() => {
-          void qc.invalidateQueries({ queryKey: ["play", code] }).finally(() => {
-            setFeedback(null);
-          });
+          goToNextQuestion();
         }, 1200);
       } else {
         setFeedback({ questionId, choice: optionIndex, status: "wrong" });
@@ -214,13 +223,7 @@ function Play() {
       </main>
       <Footer />
       <MemeStickerOverlay />
-      <WrongAnswerVideoModal
-        onDone={() => {
-          void qc.invalidateQueries({ queryKey: ["play", code] }).finally(() => {
-            setFeedback(null);
-          });
-        }}
-      />
+      <WrongAnswerVideoModal onDone={goToNextQuestion} />
       <SoundCornerToggle />
     </div>
   );
