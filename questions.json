@@ -103,5 +103,40 @@
         "correct_index": 0
       }
     ]
+  },
+  {
+    "name": "Fließend",
+    "questions": [
+      {
+        "text": "Stell dich vor!\nWie kannst du dich vorstellen?",
+        "options": [
+          "Ich habe gestern gelernt.",
+          "Ich heiße Sara und bin 21 Jahre alt.",
+          "Ich gehe jeden Tag zur Uni.",
+          "Ich habe Pizza gegessen."
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "Was hast du gestern gemacht?",
+        "options": [
+          "Ich lerne Deutsch.",
+          "Ich gehe zur Uni.",
+          "Ich habe gestern einen Film gesehen.",
+          "Ich stehe um 7 Uhr auf."
+        ],
+        "correct_index": 2
+      },
+      {
+        "text": "Was machst du jeden Tag?",
+        "options": [
+          "Ich habe gestern gekocht.",
+          "Ich lerne jeden Tag Deutsch.",
+          "Ich war gestern zu Hause.",
+          "Ich bin letzte Woche gereist."
+        ],
+        "correct_index": 1
+      }
+    ]
   }
 ]

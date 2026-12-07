@@ -7,6 +7,7 @@ import {
   answerSchema,
   codeSchema,
   companyNameSchema,
+  MAX_QUESTIONS,
   nameSchema,
   normalizeNameKey,
 } from "./quiz-rules";
@@ -138,9 +139,7 @@ export const unlockHost = createServerFn({ method: "POST" })
       );
       const account = rows[0];
       const passwordHash =
-        typeof account?.["password_hash"] === "string"
-          ? account["password_hash"]
-          : unknownHostHash;
+        typeof account?.["password_hash"] === "string" ? account["password_hash"] : unknownHostHash;
       const validPassword = await verifyAdminPassword(data.password, passwordHash);
       if (!account || !validPassword) {
         recordRateHit(`login:email:${email}`, LOGIN_WINDOW_MS);
@@ -172,8 +171,9 @@ export const startSession = createServerFn({ method: "POST" })
       const count = await neonQuery("select count(*) as n from questions where company_id=$1", [
         data.companyId,
       ]);
-      if (Number(count.rows[0]?.["n"]) !== 10)
-        throw new PublicError("This company needs exactly 10 questions.");
+      const questionCount = Number(count.rows[0]?.["n"]);
+      if (questionCount < 1 || questionCount > MAX_QUESTIONS)
+        throw new PublicError(`This company needs between 1 and ${MAX_QUESTIONS} questions.`);
       const code = Array.from(
         crypto.getRandomValues(new Uint8Array(6)),
         (n) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32],
@@ -214,7 +214,8 @@ export const hostAction = createServerFn({ method: "POST" })
         );
         if (!rowCount) throw new PublicError("Round is not open.");
       } else if (data.action === "reveal") {
-        if (view.status === "open") throw new PublicError("Close the round before revealing answers.");
+        if (view.status === "open")
+          throw new PublicError("Close the round before revealing answers.");
         const { rowCount } = await neonExecute(
           "update sessions set status='revealing',reveal_position=1,show_leaderboard=false where code=$1 and status='closed'",
           [data.code],
@@ -222,16 +223,32 @@ export const hostAction = createServerFn({ method: "POST" })
         if (!rowCount) throw new PublicError("Close the round before revealing answers.");
       } else {
         if (view.status !== "revealing") throw new PublicError("Reveal the answers first.");
+        const totalQuestions = Math.max(1, view.questions.length);
         const statements = {
-          next: "update sessions set reveal_position=least(10,reveal_position+1),show_leaderboard=false where code=$1 and status='revealing'",
-          previous:
-            "update sessions set reveal_position=greatest(1,reveal_position-1),show_leaderboard=false where code=$1 and status='revealing'",
-          leaderboard:
-            "update sessions set show_leaderboard=true where code=$1 and status='revealing'",
-          winner:
-            "update sessions set winner_id=(select id from (select id from players where session_id=sessions.id order by score desc,started_at,id limit 10) top_players order by random() limit 1),show_leaderboard=true where code=$1 and status='revealing'",
+          next: {
+            query:
+              "update sessions set reveal_position=least($2,reveal_position+1),show_leaderboard=false where code=$1 and status='revealing'",
+            params: [data.code, totalQuestions],
+          },
+          previous: {
+            query:
+              "update sessions set reveal_position=greatest(1,reveal_position-1),show_leaderboard=false where code=$1 and status='revealing'",
+            params: [data.code],
+          },
+          leaderboard: {
+            query: "update sessions set show_leaderboard=true where code=$1 and status='revealing'",
+            params: [data.code],
+          },
+          winner: {
+            query:
+              "update sessions set winner_id=(select id from (select id from players where session_id=sessions.id order by score desc,started_at,id limit 10) top_players order by random() limit 1),show_leaderboard=true where code=$1 and status='revealing'",
+            params: [data.code],
+          },
         };
-        const { rowCount } = await neonExecute(statements[data.action], [data.code]);
+        const { rowCount } = await neonExecute(
+          statements[data.action].query,
+          statements[data.action].params,
+        );
         if (!rowCount) throw new PublicError("Reveal the answers first.");
       }
       return true;
@@ -255,7 +272,9 @@ export const getStudentStatus = createServerFn({ method: "GET" }).handler(() =>
   }),
 );
 export const joinSession = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ code: codeSchema, name: nameSchema.optional() }).strict().parse(d))
+  .inputValidator((d) =>
+    z.object({ code: codeSchema, name: nameSchema.optional() }).strict().parse(d),
+  )
   .handler(({ data }) =>
     safe(async () => {
       const cookie = await identity();
@@ -368,10 +387,11 @@ export const submitAnswer = createServerFn({ method: "POST" })
         60 * 1000,
         "Too many submissions. Slow down and try again.",
       );
-      const { rows } = await neonExecute(
-        "select submit_quiz_answer($1,$2,$3) as points",
-        [id, data.questionId, data.choice],
-      );
+      const { rows } = await neonExecute("select submit_quiz_answer($1,$2,$3) as points", [
+        id,
+        data.questionId,
+        data.choice,
+      ]);
       const points = Number(rows[0]?.["points"] ?? 0);
       return { isCorrect: points > 0, points };
     }),
@@ -527,10 +547,10 @@ export const renameCompany = createServerFn({ method: "POST" })
   .handler(({ data }) =>
     safe(async () => {
       await requireAdmin();
-      const { rowCount } = await neonExecute(
-        "update public.companies set name=$2 where id=$1",
-        [data.companyId, data.name],
-      );
+      const { rowCount } = await neonExecute("update public.companies set name=$2 where id=$1", [
+        data.companyId,
+        data.name,
+      ]);
       if (!rowCount) throw new PublicError("Company not found.");
       return true;
     }),
@@ -546,7 +566,7 @@ export const createCompany = createServerFn({ method: "POST" })
       );
       const companyId = rows[0]?.["id"] ? String(rows[0]["id"]) : null;
       if (!companyId) throw new PublicError("Could not create company.");
-      const inserts = Array.from({ length: 10 }, (_, idx) => ({
+      const inserts = Array.from({ length: MAX_QUESTIONS }, (_, idx) => ({
         query:
           "insert into public.questions(company_id,text,options,correct_index,position) values($1,$2,$3::jsonb,0,$4)",
         params: [

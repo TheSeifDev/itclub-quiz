@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Loader2, Trophy, X } from "lucide-react";
 import { playQuery, pageHead } from "@/lib/quiz-queries";
-import { codeSchema, OPTION_LETTERS } from "@/lib/quiz-rules";
+import { codeSchema, optionLettersFor } from "@/lib/quiz-rules";
 import { submitAnswer } from "@/lib/quiz.functions";
 import { Header, Footer, Countdown, ErrorNote } from "@/components/quiz/shared";
 import { AnswerVideoModal, SoundCornerToggle } from "@/components/quiz/sound-controls";
@@ -56,6 +56,7 @@ function Play() {
       : currentQuestion;
   const finished = game && !feedback && (!currentQuestion || game.session.status !== "open");
   const locked = feedback !== null;
+  const optionLetters = optionLettersFor(activeQuestion?.text ?? "");
 
   async function handleTap(questionId: string, optionIndex: number) {
     if (locked) return;
@@ -143,16 +144,21 @@ function Play() {
               </span>
             </div>
             <div className="my-6 h-1 overflow-hidden rounded-full bg-secondary">
-              <div className={`h-full bg-primary progress-${activeQuestion.position}`} />
+              <div
+                className="h-full bg-primary"
+                style={{ width: `${(activeQuestion.position / game.questions.length) * 100}%` }}
+              />
             </div>
-            <p className="text-sm text-muted-foreground">Question {activeQuestion.position} / 10</p>
+            <p className="text-sm text-muted-foreground">
+              Question {activeQuestion.position} / {game.questions.length}
+            </p>
             <h1
-              dir="rtl"
-              className="mt-5 mb-8 text-right text-3xl leading-tight font-semibold sm:text-4xl"
+              dir="auto"
+              className="mt-5 mb-8 text-start text-3xl leading-tight font-semibold whitespace-pre-line sm:text-4xl"
             >
               {activeQuestion.text}
             </h1>
-            <div dir="rtl" className="grid gap-3 sm:grid-cols-2">
+            <div dir="auto" className="grid gap-3 sm:grid-cols-2">
               {activeQuestion.options.map((o, i) => {
                 const isSelected = feedback?.choice === i;
                 const isChecking = isSelected && feedback?.status === "checking";
@@ -168,7 +174,7 @@ function Play() {
                     )}
                     <Button
                       variant="outline"
-                      dir="rtl"
+                      dir="auto"
                       className={[
                         "quiz-option w-full transition-colors",
                         isChecking ? "border-primary/80 bg-primary/15 text-foreground" : "",
@@ -184,7 +190,7 @@ function Play() {
                       onClick={() => void handleTap(activeQuestion.id, i)}
                       disabled={locked}
                     >
-                      <span className="option-letter">{OPTION_LETTERS[i]}</span>
+                      <span className="option-letter">{optionLetters[i]}</span>
                       <span className="flex-1 text-start">{o}</span>
                       {isChecking && (
                         <Loader2 className="ms-auto size-4 animate-spin text-primary" />

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   SESSION_SECONDS,
-  QUESTION_COUNT,
+  MAX_QUESTIONS,
   POLL_MS,
   HOST_POLL_MS,
   pointsForAnswer,
@@ -10,11 +10,16 @@ import {
   codeSchema,
   nameSchema,
   normalizeNameKey,
+  optionLettersFor,
 } from "@/lib/quiz-rules";
 
 describe("Event rules", () => {
   it("allows a fifteen minute round", () => expect(SESSION_SECONDS).toBe(900));
-  it("has ten questions per round", () => expect(QUESTION_COUNT).toBe(10));
+  it("caps rounds at ten questions", () => expect(MAX_QUESTIONS).toBe(10));
+  it("uses Arabic letters for Arabic questions and Latin letters otherwise", () => {
+    expect(optionLettersFor("ما هو الـ DNS؟")[0]).toBe("أ");
+    expect(optionLettersFor("Was hast du gestern gemacht?")[0]).toBe("A");
+  });
   it("polls players at 5s and host at 3s", () => {
     expect(POLL_MS).toBe(5000);
     expect(HOST_POLL_MS).toBe(3000);

@@ -37,7 +37,7 @@ import { Header, Footer, Countdown, Rankings, ErrorNote } from "./shared";
 import { HostTools } from "./host-tools";
 import { LeaderboardRevealStage } from "./leaderboard-reveal";
 import { lobbyQuery } from "@/lib/quiz-queries";
-import { OPTION_LETTERS } from "@/lib/quiz-rules";
+import { optionLettersFor } from "@/lib/quiz-rules";
 import {
   createCompany,
   getHost,
@@ -170,6 +170,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
   }
   const revealed = session?.status === "revealing" && !session.showLeaderboard;
   const question = session?.questions.find((q) => q.position === session.revealPosition);
+  const revealLetters = optionLettersFor(question?.text ?? "");
 
   if (host && !unlocked) {
     return (
@@ -249,15 +250,13 @@ export function Dashboard({ host = false }: { host?: boolean }) {
     // Show the live session's company when a round is running; otherwise show the
     // company the host has selected (if any) so the big screen is ready early.
     const displayCompany = eventSession
-      ? { id: eventSession.companyId, name: eventSession.companyName, questionCount: 10 }
+      ? { id: eventSession.companyId, name: eventSession.companyName }
       : eventCompany;
     const showLiveBoard = eventSession?.status === "open";
     return (
       <main className="event-screen">
         {displayCompany && (
-          <h1 className="event-screen-company">
-            {displayCompany.name.replace(" (sample)", "")}
-          </h1>
+          <h1 className="event-screen-company">{displayCompany.name.replace(" (sample)", "")}</h1>
         )}
         <div className="event-screen-layout">
           <section className="event-screen-board" aria-labelledby="event-leaderboard-title">
@@ -320,7 +319,9 @@ export function Dashboard({ host = false }: { host?: boolean }) {
 
     return (
       <LeaderboardRevealStage
-        title={isGlobal ? "Global Championship Top 10" : `${session?.companyName ?? "Company"} Top 10`}
+        title={
+          isGlobal ? "Global Championship Top 10" : `${session?.companyName ?? "Company"} Top 10`
+        }
         subtitle={isGlobal ? "GLOBAL LEADERBOARD · ALL ROUNDS" : `ROUND ${session?.code ?? ""}`}
         leaders={leaders}
         released={isReleased}
@@ -361,9 +362,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
                   ? "The leaderboard."
                   : "Your knowledge. Your moment."}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            One company. Ten questions. One chance to stand out.
-          </p>
+          <p className="text-sm text-muted-foreground">One company. One chance to stand out.</p>
         </div>
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
           <span className="rounded-full border border-border px-3 py-2">
@@ -385,11 +384,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
             <label className="mb-2 block text-sm text-muted-foreground" htmlFor="company-picker">
               Company
             </label>
-            <Select
-              value={company?.id ?? ""}
-              onValueChange={setSelected}
-              disabled={busy}
-            >
+            <Select value={company?.id ?? ""} onValueChange={setSelected} disabled={busy}>
               <SelectTrigger id="company-picker">
                 <SelectValue placeholder="Select company" />
               </SelectTrigger>
@@ -506,8 +501,8 @@ export function Dashboard({ host = false }: { host?: boolean }) {
               <div>
                 <div className="font-semibold">{cleanName}</div>
                 <div className="mt-1 text-xs text-muted-foreground">
-                  {currentName.includes("(sample)") ? "SAMPLE ROUND · " : ""}10 questions · 15
-                  minutes
+                  {currentName.includes("(sample)") ? "SAMPLE ROUND · " : ""}
+                  {company?.questionCount ?? 0} questions · 15 minutes
                 </div>
               </div>
             </div>
@@ -529,17 +524,22 @@ export function Dashboard({ host = false }: { host?: boolean }) {
           </div>
           {revealed && question ? (
             <div className="p-8 sm:p-10">
-              <div className="eyebrow text-primary">QUESTION {question.position} / 10</div>
-              <h2 dir="rtl" className="my-6 text-right text-2xl font-semibold sm:text-3xl">
+              <div className="eyebrow text-primary">
+                QUESTION {question.position} / {session?.questions.length ?? 0}
+              </div>
+              <h2
+                dir="auto"
+                className="my-6 text-start text-2xl font-semibold whitespace-pre-line sm:text-3xl"
+              >
                 {question.text}
               </h2>
-              <div dir="rtl" className="grid gap-3">
+              <div dir="auto" className="grid gap-3">
                 {question.options.map((o, i) => (
                   <div
                     key={o}
                     className={`flex items-center gap-4 rounded-md border p-4 text-start ${i === question.correctIndex ? "border-success bg-success/10 text-success" : "border-border text-muted-foreground"}`}
                   >
-                    <span className="option-letter">{OPTION_LETTERS[i]}</span>
+                    <span className="option-letter">{revealLetters[i]}</span>
                     {o}
                     {i === question.correctIndex && <Check className="ms-auto size-5" />}
                   </div>
@@ -648,7 +648,8 @@ export function Dashboard({ host = false }: { host?: boolean }) {
                 QUESTIONS
               </div>
               <div className="metric">
-                10<span className="text-xs ml-2 text-muted-foreground font-normal">MCQs</span>
+                {company?.questionCount ?? 0}
+                <span className="text-xs ml-2 text-muted-foreground font-normal">MCQs</span>
               </div>
             </div>
           </div>
@@ -669,9 +670,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
               A little friendly competition never hurt.
             </p>
             <Rankings
-              leaders={
-                session?.status === "open" ? session.liveLeaders : (session?.leaders ?? [])
-              }
+              leaders={session?.status === "open" ? session.liveLeaders : (session?.leaders ?? [])}
             />
             {session && (
               <Button asChild variant="ghost" className="mt-2 w-full text-muted-foreground">
@@ -745,7 +744,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
                       <Button
                         variant="outline"
                         className="flex-1"
-                        disabled={busy || session.revealPosition === 10}
+                        disabled={busy || session.revealPosition === session.questions.length}
                         onClick={() => void doAction("next")}
                       >
                         Next answer <ArrowRight />
@@ -759,10 +758,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
                       <Trophy />
                       Reveal Company Board
                     </Button>
-                    <Button
-                      onClick={() => void doAction("winner")}
-                      disabled={busy}
-                    >
+                    <Button onClick={() => void doAction("winner")} disabled={busy}>
                       <Shuffle />
                       Random winner from Top 10
                     </Button>

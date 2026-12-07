@@ -20,7 +20,8 @@ const schema = z
             correct_index: z.number().int().min(0).max(3),
           }),
         )
-        .length(10),
+        .min(1)
+        .max(10),
     }),
   )
   .min(1);

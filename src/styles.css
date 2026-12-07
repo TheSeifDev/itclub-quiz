@@ -547,37 +547,6 @@ h3,
     animation: none;
   }
 }
-.progress-1 {
-  width: 0%;
-}
-.progress-2 {
-  width: 10%;
-}
-.progress-3 {
-  width: 20%;
-}
-.progress-4 {
-  width: 30%;
-}
-.progress-5 {
-  width: 40%;
-}
-.progress-6 {
-  width: 50%;
-}
-.progress-7 {
-  width: 60%;
-}
-.progress-8 {
-  width: 70%;
-}
-.progress-9 {
-  width: 80%;
-}
-.progress-10 {
-  width: 90%;
-}
-
 @keyframes shake-wrong {
   0%,
   100% {

@@ -17,6 +17,6 @@ BEGIN
  IF p_choice NOT BETWEEN 0 AND 3 THEN RAISE EXCEPTION 'Invalid choice'; END IF;
  points := CASE WHEN p_choice=q.correct_index THEN 1000-LEAST(99,GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (clock_timestamp()-p.started_at))/10)::integer)) ELSE 0 END;
  INSERT INTO answers(player_id,question_id,choice,is_correct) VALUES(p.id,q.id,p_choice,p_choice=q.correct_index);
- UPDATE players SET score=score+points, finished_at=CASE WHEN (SELECT count(*) FROM answers WHERE player_id=p.id)=10 THEN clock_timestamp() ELSE NULL END WHERE id=p.id;
+ UPDATE players SET score=score+points, finished_at=CASE WHEN (SELECT count(*) FROM answers WHERE player_id=p.id)=(SELECT count(*) FROM questions WHERE company_id=s.company_id) THEN clock_timestamp() ELSE NULL END WHERE id=p.id;
  RETURN points;
 END $$;

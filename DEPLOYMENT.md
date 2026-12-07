@@ -9,11 +9,11 @@ This is a TanStack Start application, not Next.js. Neon is accessed from server-
 - `src/lib/neon.server.ts`: connector-only Neon transport.
 - `src/lib/quiz-rules.ts`: types and event rules.
 - `db/schema.sql`: initial schema/migration and atomic scoring routine.
-- `questions.json`: the sole i Fikra company with ten questions.
+- `questions.json`: the event companies (i Fikra with ten MCQs, Fließend with three).
 - `scripts/seed.ts`: event data importer that replaces all existing companies.
 
 ## Event setup
-1. `questions.json` defines the only company in the app: i Fikra. The importer deletes every existing company, question, session, player and answer before loading the file, so only run it when a full reset is intended. Do not import while a session is running.
+1. `questions.json` defines the event companies: i Fikra (ten MCQs) and Fließend (three MCQs). The importer deletes every existing company, question, session, player and answer before loading the file, so only run it when a full reset is intended. Do not import while a session is running.
 2. Set `DATABASE_URL` to a Neon connection string for this quiz database. Use a dedicated least-privilege role in Neon.
 3. Create the host account table in Neon:
    ```sql
@@ -38,4 +38,4 @@ Publish using the editor's Publish button, then connect `game.itclub.one` in Pro
 Vercel deployment is not configured or verified in this project. This template targets Lovable's Worker runtime. An external deployment requires exporting the source, adapting the TanStack Start server adapter to Vercel using its current official guide, and setting the server-side environment variables securely. Do not select the Next.js preset. Keep all dependencies bundled and preserve server/client boundaries. If deploying a compatible exported adapter, add `game.itclub.one` in Vercel project Settings → Domains, and use the DNS instructions Vercel supplies. A separate Next.js/Drizzle rewrite is outside this implementation.
 
 ## Validation
-Run `bunx vitest run --maxWorkers=2`. Before an event, test name uniqueness, refresh recovery, all ten answers, deadline closure, reveal, final rankings and winner selection on the published origin.
+Run `bunx vitest run --maxWorkers=2`. Before an event, test name uniqueness, refresh recovery, every answer in each round, deadline closure, reveal, final rankings and winner selection on the published origin.
