@@ -23,7 +23,7 @@ export async function identity() {
     players?: Record<string, string>;
   }>({
     password: secret,
-    name: "itclub-session",
+    name: "ifikra-session",
     maxAge: 86400,
     cookie: { httpOnly: true, secure: true, sameSite: "lax", path: "/" },
   });

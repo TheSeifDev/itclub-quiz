@@ -1,6 +1,7 @@
 import { z } from "zod";
 export const SESSION_SECONDS = 15 * 60;
 export const QUESTION_COUNT = 10;
+export const OPTION_LETTERS = ["أ", "ب", "ج", "د"] as const;
 export const POLL_MS = 5000;
 export const HOST_POLL_MS = 3000;
 export const codeSchema = z

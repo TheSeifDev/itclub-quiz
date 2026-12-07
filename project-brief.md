@@ -43,7 +43,7 @@ Note: `getEvent`, `getPlayState`, `getHostState`, `lockConsole`, `createSession`
 1. `correct_index` and correct-answer text are never sent to players before the Reveal phase. Not in JSON, SSR HTML, dehydrated query cache or errors. (⚠️ VIOLATION FOUND in sessionView when status='revealing')
 2. Grading, timing and scoring happen only on the server (in SQL). Never trust client time, client score or client-sent playerId.
 3. Every admin server function checks admin auth INSIDE the function. Hiding UI is not security.
-4. Player identity lives in the encrypted httpOnly Secure SameSite=Lax cookie `itclub-session` (iron-sealed), never in localStorage. (⚠️ VIOLATION FOUND in join.$code.tsx storing playerId in localStorage)
+4. Player identity lives in the encrypted httpOnly Secure SameSite=Lax cookie `ifikra-session` (iron-sealed), never in localStorage. (⚠️ VIOLATION FOUND in join.$code.tsx storing playerId in localStorage)
 5. One answer per player per question (UNIQUE(player_id, question_id)); answers rejected after ends_at or when status != open. Names unique per session (case-insensitive, NFKC-normalized, bidi/invisible chars stripped).
 6. All SQL is parameterized. No string interpolation in queries. All server functions use strict zod validation.
 7. Rate limits must be shared-WiFi friendly: students share one IP. No per-IP limit on submitAnswer (per-player only); joinSession per-IP limit is high (300/min). Strict per-email and per-IP limits only on admin login.

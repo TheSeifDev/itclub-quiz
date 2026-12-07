@@ -2,24 +2,22 @@ import { Link, ClientOnly } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Trophy, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import logo from "@/assets/logo.asset.json";
 import type { Ranking, SessionView } from "@/lib/quiz-rules";
 export function Header({ host = false }: { host?: boolean }) {
   return (
     <header className="event-header">
       <Link to="/" className="club-brand">
-        <img src={logo.url} alt="IT Club" />
+        <span className="club-brand-mark" aria-hidden="true">
+          iF
+        </span>
         <div>
           <div className="display text-lg font-semibold">
-            IT CLUB<span className="text-primary"> / </span>QUIZ NIGHT
+            i Fikra<span className="text-primary"> / </span>QUIZ NIGHT
           </div>
           <div className="eyebrow mt-1">Think fast. Go further.</div>
         </div>
       </Link>
       <nav className="flex items-center gap-2">
-        <Button asChild variant="ghost" className="hidden sm:inline-flex">
-          <Link to="/it-club-questions">Questions</Link>
-        </Button>
         {host && (
           <Button asChild variant="outline" className="hidden sm:inline-flex">
             <Link to="/event">
@@ -35,16 +33,7 @@ export function Header({ host = false }: { host?: boolean }) {
 export function Footer() {
   return (
     <footer className="event-footer">
-      <span className="flex flex-wrap items-center gap-2">
-        <span>Made for curious minds. Powered by IT Club.</span>
-        <span className="text-primary">/</span>
-        <Link
-          to="/it-club-questions"
-          className="text-muted-foreground transition-colors hover:text-primary"
-        >
-          IT Club Questions
-        </Link>
-      </span>
+      <span>Made for curious minds. Powered by i Fikra.</span>
       <span className="flex items-center gap-2">
         <span className="live-dot" /> UNIVERSITY EDITION <span className="text-primary">/</span>{" "}
         2026

@@ -482,7 +482,7 @@ export function LeaderboardRevealStage({
         <div>
           <div className="eyebrow flex items-center gap-2 text-[#22C5E8]">
             <span className="inline-block size-2 rounded-full bg-[#7ED321] shadow-[0_0_8px_#7ED321]" />
-            {subtitle ?? "IT CLUB QUIZ NIGHT"}
+            {subtitle ?? "i FIKRA QUIZ NIGHT"}
           </div>
           <h1 className="display mt-1 text-3xl font-bold tracking-tight sm:text-5xl">{title}</h1>
         </div>

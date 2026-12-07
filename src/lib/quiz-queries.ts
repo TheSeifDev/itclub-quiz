@@ -27,17 +27,17 @@ export const playQuery = (code: string) =>
 export function pageHead(title: string, description: string) {
   return {
     meta: [
-      { title: `${title} · IT Club Quiz Night` },
+      { title: `${title} · i Fikra Quiz Night` },
       { name: "description", content: description },
-      { property: "og:site_name", content: "IT Club · Quiz Night" },
-      { property: "og:title", content: `${title} · IT Club Quiz Night` },
+      { property: "og:site_name", content: "i Fikra · Quiz Night" },
+      { property: "og:title", content: `${title} · i Fikra Quiz Night` },
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/og-image.png" },
       { property: "og:image:type", content: "image/png" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: "IT Club Quiz Night" },
+      { property: "og:image:alt", content: "i Fikra Quiz Night" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: "/og-image.png" },
     ],

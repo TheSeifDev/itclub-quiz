@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Loader2, Trophy, X } from "lucide-react";
 import { playQuery, pageHead } from "@/lib/quiz-queries";
-import { codeSchema } from "@/lib/quiz-rules";
+import { codeSchema, OPTION_LETTERS } from "@/lib/quiz-rules";
 import { submitAnswer } from "@/lib/quiz.functions";
 import { Header, Footer, Countdown, ErrorNote } from "@/components/quiz/shared";
 import { AnswerVideoModal, SoundCornerToggle } from "@/components/quiz/sound-controls";
@@ -16,10 +16,7 @@ export const Route = createFileRoute("/play/$code")({
     if (!codeSchema.safeParse(params.code).success) throw notFound();
   },
   head: () =>
-    pageHead(
-      "Play the Challenge",
-      "Answer your IT Club quiz at your own pace and see your score.",
-    ),
+    pageHead("Play the Challenge", "Answer your i Fikra quiz at your own pace and see your score."),
   component: Play,
 });
 
@@ -55,7 +52,7 @@ function Play() {
   const currentQuestion = game?.questions.find((q) => q.choice === null);
   const activeQuestion =
     feedback && game
-      ? game.questions.find((q) => q.id === feedback.questionId) ?? currentQuestion
+      ? (game.questions.find((q) => q.id === feedback.questionId) ?? currentQuestion)
       : currentQuestion;
   const finished = game && !feedback && (!currentQuestion || game.session.status !== "open");
   const locked = feedback !== null;
@@ -148,13 +145,14 @@ function Play() {
             <div className="my-6 h-1 overflow-hidden rounded-full bg-secondary">
               <div className={`h-full bg-primary progress-${activeQuestion.position}`} />
             </div>
-            <p className="text-sm text-muted-foreground">
-              Question {activeQuestion.position} / 10
-            </p>
-            <h1 dir="auto" className="mt-5 mb-8 text-3xl leading-tight font-semibold sm:text-4xl">
+            <p className="text-sm text-muted-foreground">Question {activeQuestion.position} / 10</p>
+            <h1
+              dir="rtl"
+              className="mt-5 mb-8 text-right text-3xl leading-tight font-semibold sm:text-4xl"
+            >
               {activeQuestion.text}
             </h1>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div dir="rtl" className="grid gap-3 sm:grid-cols-2">
               {activeQuestion.options.map((o, i) => {
                 const isSelected = feedback?.choice === i;
                 const isChecking = isSelected && feedback?.status === "checking";
@@ -164,13 +162,13 @@ function Play() {
                 return (
                   <div key={o} className="relative">
                     {isCorrect && (
-                      <span className="float-points pointer-events-none absolute -top-3 right-4 z-10 rounded-full bg-[#7ED321] px-2.5 py-0.5 text-xs font-bold text-[#09131f] shadow-lg">
+                      <span className="float-points pointer-events-none absolute -top-3 start-4 z-10 rounded-full bg-[#7ED321] px-2.5 py-0.5 text-xs font-bold text-[#09131f] shadow-lg">
                         +{feedback.points}
                       </span>
                     )}
                     <Button
                       variant="outline"
-                      dir="auto"
+                      dir="rtl"
                       className={[
                         "quiz-option w-full transition-colors",
                         isChecking ? "border-primary/80 bg-primary/15 text-foreground" : "",
@@ -186,11 +184,13 @@ function Play() {
                       onClick={() => void handleTap(activeQuestion.id, i)}
                       disabled={locked}
                     >
-                      <span className="option-letter">{"ABCD"[i]}</span>
+                      <span className="option-letter">{OPTION_LETTERS[i]}</span>
                       <span className="flex-1 text-start">{o}</span>
-                      {isChecking && <Loader2 className="ml-auto size-4 animate-spin text-primary" />}
-                      {isCorrect && <Check className="ml-auto size-5 text-[#7ED321]" />}
-                      {isWrong && <X className="ml-auto size-5 text-destructive" />}
+                      {isChecking && (
+                        <Loader2 className="ms-auto size-4 animate-spin text-primary" />
+                      )}
+                      {isCorrect && <Check className="ms-auto size-5 text-[#7ED321]" />}
+                      {isWrong && <X className="ms-auto size-5 text-destructive" />}
                     </Button>
                   </div>
                 );

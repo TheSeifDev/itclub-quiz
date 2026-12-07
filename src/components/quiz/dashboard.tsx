@@ -37,6 +37,7 @@ import { Header, Footer, Countdown, Rankings, ErrorNote } from "./shared";
 import { HostTools } from "./host-tools";
 import { LeaderboardRevealStage } from "./leaderboard-reveal";
 import { lobbyQuery } from "@/lib/quiz-queries";
+import { OPTION_LETTERS } from "@/lib/quiz-rules";
 import {
   createCompany,
   getHost,
@@ -114,10 +115,10 @@ export function Dashboard({ host = false }: { host?: boolean }) {
   const selectionChannelRef = useRef<BroadcastChannel | null>(null);
   useEffect(() => {
     if (host && typeof window !== "undefined" && "BroadcastChannel" in window) {
-      selectionChannelRef.current = new BroadcastChannel("itclub-admin-selection");
+      selectionChannelRef.current = new BroadcastChannel("ifikra-admin-selection");
       selectionChannelRef.current.postMessage({ companyId: selected || null });
       try {
-        if (selected) window.localStorage.setItem("itclub-admin-selected-company", selected);
+        if (selected) window.localStorage.setItem("ifikra-admin-selected-company", selected);
       } catch {
         // storage may be unavailable; the event screen falls back to the live session
       }
@@ -133,13 +134,13 @@ export function Dashboard({ host = false }: { host?: boolean }) {
   const [eventSelected, setEventSelected] = useState("");
   useEffect(() => {
     if (host || typeof window === "undefined" || !("BroadcastChannel" in window)) return;
-    const channel = new BroadcastChannel("itclub-admin-selection");
+    const channel = new BroadcastChannel("ifikra-admin-selection");
     channel.onmessage = (e: MessageEvent<{ companyId?: string | null }>) => {
       setEventSelected(e.data?.companyId ?? "");
     };
     // Also pick up the current selection if the host already chose one.
     try {
-      setEventSelected(window.localStorage.getItem("itclub-admin-selected-company") ?? "");
+      setEventSelected(window.localStorage.getItem("ifikra-admin-selected-company") ?? "");
     } catch {
       // ignore
     }
@@ -320,7 +321,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
     return (
       <LeaderboardRevealStage
         title={isGlobal ? "Global Championship Top 10" : `${session?.companyName ?? "Company"} Top 10`}
-        subtitle={isGlobal ? "GLOBAL LEADERBOARD · ALL COMPANIES" : `ROUND ${session?.code ?? ""}`}
+        subtitle={isGlobal ? "GLOBAL LEADERBOARD · ALL ROUNDS" : `ROUND ${session?.code ?? ""}`}
         leaders={leaders}
         released={isReleased}
         releasing={releasing}
@@ -361,7 +362,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
                   : "Your knowledge. Your moment."}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Six companies. Ten questions. One chance to stand out.
+            One company. Ten questions. One chance to stand out.
           </p>
         </div>
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -374,7 +375,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
                   ? "ANSWER REVEAL"
                   : "READY WHEN YOU ARE"}
           </span>
-          <span className="hidden sm:block">IT CLUB / 2026</span>
+          <span className="hidden sm:block">i FIKRA / 2026</span>
         </div>
       </section>
       <ErrorNote message={data?.error || error} />
@@ -529,16 +530,18 @@ export function Dashboard({ host = false }: { host?: boolean }) {
           {revealed && question ? (
             <div className="p-8 sm:p-10">
               <div className="eyebrow text-primary">QUESTION {question.position} / 10</div>
-              <h2 className="my-6 text-2xl sm:text-3xl font-semibold">{question.text}</h2>
-              <div className="grid gap-3">
+              <h2 dir="rtl" className="my-6 text-right text-2xl font-semibold sm:text-3xl">
+                {question.text}
+              </h2>
+              <div dir="rtl" className="grid gap-3">
                 {question.options.map((o, i) => (
                   <div
                     key={o}
-                    className={`flex items-center gap-4 rounded-md border p-4 ${i === question.correctIndex ? "border-success bg-success/10 text-success" : "border-border text-muted-foreground"}`}
+                    className={`flex items-center gap-4 rounded-md border p-4 text-start ${i === question.correctIndex ? "border-success bg-success/10 text-success" : "border-border text-muted-foreground"}`}
                   >
-                    <span className="option-letter">{"ABCD"[i]}</span>
+                    <span className="option-letter">{OPTION_LETTERS[i]}</span>
                     {o}
-                    {i === question.correctIndex && <Check className="ml-auto size-5" />}
+                    {i === question.correctIndex && <Check className="ms-auto size-5" />}
                   </div>
                 ))}
               </div>
@@ -569,7 +572,7 @@ export function Dashboard({ host = false }: { host?: boolean }) {
                   <QRCodeSVG value={`${origin}/join/${session.code}`} size={164} />
                 ) : (
                   <div className="flex h-41 w-41 items-center justify-center">
-                    <img src="/favicon.png" className="h-24 w-24" alt="IT Club round waiting" />
+                    <img src="/favicon.png" className="h-24 w-24" alt="i Fikra round waiting" />
                   </div>
                 )}
               </div>
@@ -815,7 +818,9 @@ export function Dashboard({ host = false }: { host?: boolean }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="display text-lg font-semibold">
             The lineup
-            <span className="ml-3 text-sm text-muted-foreground font-normal">6 company rounds</span>
+            <span className="ml-3 text-sm text-muted-foreground font-normal">
+              {companies.length} company {companies.length === 1 ? "round" : "rounds"}
+            </span>
           </h2>
           <span className="eyebrow">
             {companies.some((c) => c.name.includes("(sample)"))

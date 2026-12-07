@@ -1,4 +1,4 @@
-# IT Club quiz
+# i Fikra quiz
 - [x] Build branded session lobby, host controls, student play and leaderboard.
 - [x] Connect Neon and implement secure server timing/scoring and session access.
 - [x] Add schema, seed, configuration and hosting instructions.

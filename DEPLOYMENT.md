@@ -1,6 +1,6 @@
-# IT Club Quiz Night
+# i Fikra Quiz Night
 
-This is a TanStack Start application, not Next.js. Neon is accessed from server-only code using the Neon serverless client, not Drizzle. The connected preview already has the schema and 60 sample questions. Nothing has been published.
+This is a TanStack Start application, not Next.js. Neon is accessed from server-only code using the Neon serverless client, not Drizzle. The connected preview already has the schema and the i Fikra question set. Nothing has been published.
 
 ## Structure
 - `src/routes/`: event screen `/`, host `/admin`, name entry `/join/$code`, quiz `/play/$code`, rankings `/leaderboard/$code`.
@@ -9,11 +9,11 @@ This is a TanStack Start application, not Next.js. Neon is accessed from server-
 - `src/lib/neon.server.ts`: connector-only Neon transport.
 - `src/lib/quiz-rules.ts`: types and event rules.
 - `db/schema.sql`: initial schema/migration and atomic scoring routine.
-- `questions.json`: six example companies with ten questions each.
-- `scripts/seed.ts`: one-time, idempotent question import.
+- `questions.json`: the sole i Fikra company with ten questions.
+- `scripts/seed.ts`: event data importer that replaces all existing companies.
 
 ## Event setup
-1. Replace the sample company/question sets with the final event content. The importer preserves existing questions; use new company names, or arrange a reviewed data update before the event. Do not import while a session is running.
+1. `questions.json` defines the only company in the app: i Fikra. The importer deletes every existing company, question, session, player and answer before loading the file, so only run it when a full reset is intended. Do not import while a session is running.
 2. Set `DATABASE_URL` to a Neon connection string for this quiz database. Use a dedicated least-privilege role in Neon.
 3. Create the host account table in Neon:
    ```sql
@@ -23,7 +23,7 @@ This is a TanStack Start application, not Next.js. Neon is accessed from server-
    );
    ```
    Generate a password hash with `node scripts/hash-admin-password.mjs` using a password of at least 16 characters, then insert the lower-case email and hash into `public.host_accounts`. The app has no public signup; manage host accounts directly in Neon. Ensure the runtime database role can `SELECT` this table. Use a random 64-character `SESSION_SECRET` in Lovable Secrets; keep it server-side and never prefix it with `VITE_`.
-4. If initializing another database, run `db/schema.sql` once in Neon's SQL editor. With runtime secrets available in a local shell, run `bun scripts/seed.ts questions.json` once. This script is tooling, not Worker runtime code.
+4. If initializing another database, run `db/schema.sql` once in Neon's SQL editor. With runtime secrets available in a local shell, run `npx tsx scripts/seed.ts questions.json`. This script is tooling, not Worker runtime code.
 5. Open `/admin`, enter your password, select a company, and start. Project `/event` on the big screen. Students scan the event QR to enter their name and join the game; they do not need to visit `/`. Close early if needed; expiry automatically makes the round closed and rejects new answers. Reveal, step through answers, show Top 10, and draw the random winner.
 
 ## Scoring and security

@@ -5,7 +5,7 @@ export const Route = createFileRoute("/admin")({
   head: () =>
     pageHead(
       "Host Console",
-      "Manage IT Club quiz rounds, reveal answers and celebrate the winners.",
+      "Manage i Fikra quiz rounds, reveal answers and celebrate the winners.",
     ),
   component: () => <Dashboard host />,
 });

@@ -12,10 +12,7 @@ export const Route = createFileRoute("/leaderboard/$code")({
   },
   loader: ({ context, params }) => context.queryClient.ensureQueryData(sessionQuery(params.code)),
   head: () =>
-    pageHead(
-      "Live Rankings",
-      "Follow the IT Club Top 10 and celebrate the company challenge winners.",
-    ),
+    pageHead("Live Rankings", "Follow the i Fikra Top 10 and celebrate the challenge winners."),
   component: Leaderboard,
 });
 
@@ -29,7 +26,7 @@ function Leaderboard() {
       <Header />
       <main className="mx-auto max-w-3xl py-12">
         <div className="eyebrow text-primary">
-          {session?.companyName ?? "IT CLUB CHALLENGE"} / {code}
+          {session?.companyName ?? "i FIKRA CHALLENGE"} / {code}
         </div>
         <div className="my-5 flex items-center justify-between">
           <h1 className="flex items-center gap-4 text-4xl font-semibold">

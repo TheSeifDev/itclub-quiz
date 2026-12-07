@@ -1,629 +1,104 @@
 [
   {
-    "name": "Microsoft (sample)",
+    "name": "i Fikra",
     "questions": [
       {
-        "text": "What does CPU stand for?",
+        "text": "أيّ هذه العبارات يصف على أفضل وجه ما يميّز agent عن روبوت المحادثة (chatbot)؟",
         "options": [
-          "Central Processing Unit",
-          "Computer Personal Utility",
-          "Central Program User",
-          "Control Processing Unit"
+          "يجيب agent أسرع وأدق من روبوت المحادثة.",
+          "يعمل agent من أجل هدف، ويستخدم أدوات لتنفيذ الخطوات، ثم يعود بالملاحظات (feedback) ليأخذها في الحسبان.",
+          "يتذكّر agent المحادثات السابقة، أما روبوت المحادثة فيبدأ من جديد في كل مرة.",
+          "يستطيع agent كتابة كود، أما روبوت المحادثة فلا يكتب إلا نصًا."
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "العرض التقديمي يضع agents على الهيكل التنظيمي (org chart). ما الذي يحتاجه كل agent؟",
+        "options": [
+          "ميزانية وموعد نهائي ومؤشر نجاح.",
+          "مالك (owner) وتكليف واضح (brief) ومراجعة (review).",
+          "موديل ومكتبة أوامر (prompt library) ومفتاح API.",
+          "مدير وفريق ووصف وظيفي."
+        ],
+        "correct_index": 1
+      },
+      {
+        "text": "العرض التقديمي يشرح «يوم عمل معًا». أي ترتيب يقدّمه؟",
+        "options": [
+          "التكليف (brief)، ثم العمل، ثم المراجعة، ثم الإطلاق (ship).",
+          "العمل، ثم التكليف، ثم المراجعة، ثم الإطلاق.",
+          "التكليف، ثم المراجعة والإطلاق، ثم العمل.",
+          "المراجعة والإطلاق، ثم التكليف، ثم العمل."
         ],
         "correct_index": 0
       },
       {
-        "text": "Which protocol secures web traffic?",
+        "text": "العرض يعرض فريق تصميم فيه أربعون agent. كيف يُنسَّق هذا العمل؟",
         "options": [
-          "FTP",
-          "HTTP",
-          "HTTPS",
-          "SMTP"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "Which data structure follows FIFO?",
-        "options": [
-          "Stack",
-          "Queue",
-          "Tree",
-          "Graph"
+          "ينسّق agents فيما بينهم، ولا يتدخل الإنسان إلا عند حدوث خلل.",
+          "شخص يقودهم، وكل agent يعمل وفق مالكه وتكليفه ومراجعته الخاصة به.",
+          "أربعون agent يتشاركون تكليفًا واحدًا، ويحتفظ المصمّم (designer) بأفضل ناتج.",
+          "كل agent له مصمّمه الخاص، حتى لا يتحمّل شخص واحد أكثر من طاقته."
         ],
         "correct_index": 1
       },
       {
-        "text": "What is the purpose of DNS?",
+        "text": "يقوم agents الآن بالكم الكبير من البحث والمسوّدات والفحوصات. ماذا يقول العرض عن أثر ذلك على دور المطوّر؟",
         "options": [
-          "Encrypt files",
-          "Resolve domain names",
-          "Store passwords",
-          "Compile code"
+          "المطوّر يكتب الأوامر (prompts) ثم يبتعد عن الناتج.",
+          "المطوّر يقضي وقتًا أطول في تحديد الهدف ومراجعة ما يُطلق، ووقتًا أقل في تنفيذ كل خطوة بيده.",
+          "دور المطوّر يختفي، لأن agents ينفّذون الخطوات بأنفسهم.",
+          "المطوّر يظل ينفّذ كل خطوة، لكن هذه المرة يراقبه agents."
         ],
         "correct_index": 1
       },
       {
-        "text": "Which is a relational database?",
+        "text": "العرض يقول إن كل قسم يحصل على agents خاصة به. أي عمل جديد يخلقه ذلك للناس؟",
         "options": [
-          "PostgreSQL",
-          "Redis",
-          "HTML",
-          "Git"
-        ],
-        "correct_index": 0
-      },
-      {
-        "text": "What does an API allow?",
-        "options": [
-          "Only store images",
-          "Connect software systems",
-          "Replace hardware",
-          "Design logos"
+          "عمل أقل بشكل عام، لأن agents يتولّون الكم الكبير من المهام.",
+          "عمل حول agents: امتلاك agent واحد، وكتابة تكليفه، وقيادة مجموعة منهم، ومراجعة ما يسلّمونه.",
+          "معظمه هندسة موديلات، لأن كل قسم يحتاج إلى بناء agents من الصفر.",
+          "معظمه عمل إصلاح، لأن agents يتعطّلون باستمرار."
         ],
         "correct_index": 1
       },
       {
-        "text": "Which language runs natively in a browser?",
+        "text": "ما الذي يحتاجه الطالب أكثر من غيره ليعمل جيدًا مع agents، بحسب العرض؟",
         "options": [
-          "C++",
-          "Java",
-          "JavaScript",
-          "Rust"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What does Git track?",
-        "options": [
-          "Network speed",
-          "Source code changes",
-          "CPU temperature",
-          "Screen size"
+          "القدرة على كتابة كود لكل agent يستخدمه.",
+          "القدرة على وضع هدف واضح، وقيادة agents، والحكم على ما يعودون به.",
+          "سرعة في كتابة الأوامر (prompts) وإعادة المحاولة حتى ينجح شيء ما.",
+          "معرفة عميقة بكيفية تدريب الموديلات."
         ],
         "correct_index": 1
       },
       {
-        "text": "Which practice improves account security?",
+        "text": "يكرّر agent الخطأ نفسه في كل مرة يعمل فيها. ما الذي تقوله طريقة العمل في العرض لإصلاح ذلك؟",
         "options": [
-          "Reusing passwords",
-          "Sharing codes",
-          "Multi-factor authentication",
-          "Public passwords"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What is cloud computing?",
-        "options": [
-          "Remote computing resources",
-          "Weather forecasting only",
-          "A local hard drive",
-          "A display technology"
-        ],
-        "correct_index": 0
-      }
-    ]
-  },
-  {
-    "name": "Google (sample)",
-    "questions": [
-      {
-        "text": "What does CPU stand for?",
-        "options": [
-          "Central Processing Unit",
-          "Computer Personal Utility",
-          "Central Program User",
-          "Control Processing Unit"
-        ],
-        "correct_index": 0
-      },
-      {
-        "text": "Which protocol secures web traffic?",
-        "options": [
-          "FTP",
-          "HTTP",
-          "HTTPS",
-          "SMTP"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "Which data structure follows FIFO?",
-        "options": [
-          "Stack",
-          "Queue",
-          "Tree",
-          "Graph"
+          "اكتب أمرًا (prompt) أطول في كل مرة يظهر فيها الخطأ.",
+          "أصلح الحلقة: تكليف أوضح في البداية، ومراجعة تعيد إليه ما حدث من خطأ، لأن agent يعود بالتقرير ويأخذ الملاحظات.",
+          "استبدل agent بآخر جديد وابدأ من جديد.",
+          "دعه يعمل وقتًا أطول، حتى تكون لديه فرص أكثر للنجاح."
         ],
         "correct_index": 1
       },
       {
-        "text": "What is the purpose of DNS?",
+        "text": "طالب يكتب التكليف (brief) الذي يحتاجه agent يملكه. أي تكليف يطابق أكثر ما يطلبه العرض من agent؟",
         "options": [
-          "Encrypt files",
-          "Resolve domain names",
-          "Store passwords",
-          "Compile code"
+          "«كن مفيدًا وأجب عن أي شيء يسأله الفصل.»",
+          "«كل يوم اثنين، اجمع الأخبار الثلاثة المحدّدة، ولخّص كل واحد منها في مئة كلمة مع رابط، وأرسل المسوّدة إلى المعلّم للموافقة.»",
+          "«اعمل واجباتي لهذا الترم، واجعلها تبدو وكأنها من كتابتي.»",
+          "«راقب محادثة الفصل وردّ على الطلاب عندما يسألون.»"
         ],
         "correct_index": 1
       },
       {
-        "text": "Which is a relational database?",
+        "text": "ما الشيء الوحيد الذي يقول العرض إن agent لا يستطيع فعله أبدًا بدلًا عن الإنسان؟",
         "options": [
-          "PostgreSQL",
-          "Redis",
-          "HTML",
-          "Git"
-        ],
-        "correct_index": 0
-      },
-      {
-        "text": "What does an API allow?",
-        "options": [
-          "Only store images",
-          "Connect software systems",
-          "Replace hardware",
-          "Design logos"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which language runs natively in a browser?",
-        "options": [
-          "C++",
-          "Java",
-          "JavaScript",
-          "Rust"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What does Git track?",
-        "options": [
-          "Network speed",
-          "Source code changes",
-          "CPU temperature",
-          "Screen size"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which practice improves account security?",
-        "options": [
-          "Reusing passwords",
-          "Sharing codes",
-          "Multi-factor authentication",
-          "Public passwords"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What is cloud computing?",
-        "options": [
-          "Remote computing resources",
-          "Weather forecasting only",
-          "A local hard drive",
-          "A display technology"
-        ],
-        "correct_index": 0
-      }
-    ]
-  },
-  {
-    "name": "Amazon (sample)",
-    "questions": [
-      {
-        "text": "What does CPU stand for?",
-        "options": [
-          "Central Processing Unit",
-          "Computer Personal Utility",
-          "Central Program User",
-          "Control Processing Unit"
-        ],
-        "correct_index": 0
-      },
-      {
-        "text": "Which protocol secures web traffic?",
-        "options": [
-          "FTP",
-          "HTTP",
-          "HTTPS",
-          "SMTP"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "Which data structure follows FIFO?",
-        "options": [
-          "Stack",
-          "Queue",
-          "Tree",
-          "Graph"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "What is the purpose of DNS?",
-        "options": [
-          "Encrypt files",
-          "Resolve domain names",
-          "Store passwords",
-          "Compile code"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which is a relational database?",
-        "options": [
-          "PostgreSQL",
-          "Redis",
-          "HTML",
-          "Git"
-        ],
-        "correct_index": 0
-      },
-      {
-        "text": "What does an API allow?",
-        "options": [
-          "Only store images",
-          "Connect software systems",
-          "Replace hardware",
-          "Design logos"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which language runs natively in a browser?",
-        "options": [
-          "C++",
-          "Java",
-          "JavaScript",
-          "Rust"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What does Git track?",
-        "options": [
-          "Network speed",
-          "Source code changes",
-          "CPU temperature",
-          "Screen size"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which practice improves account security?",
-        "options": [
-          "Reusing passwords",
-          "Sharing codes",
-          "Multi-factor authentication",
-          "Public passwords"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What is cloud computing?",
-        "options": [
-          "Remote computing resources",
-          "Weather forecasting only",
-          "A local hard drive",
-          "A display technology"
-        ],
-        "correct_index": 0
-      }
-    ]
-  },
-  {
-    "name": "IBM (sample)",
-    "questions": [
-      {
-        "text": "What does CPU stand for?",
-        "options": [
-          "Central Processing Unit",
-          "Computer Personal Utility",
-          "Central Program User",
-          "Control Processing Unit"
-        ],
-        "correct_index": 0
-      },
-      {
-        "text": "Which protocol secures web traffic?",
-        "options": [
-          "FTP",
-          "HTTP",
-          "HTTPS",
-          "SMTP"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "Which data structure follows FIFO?",
-        "options": [
-          "Stack",
-          "Queue",
-          "Tree",
-          "Graph"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "What is the purpose of DNS?",
-        "options": [
-          "Encrypt files",
-          "Resolve domain names",
-          "Store passwords",
-          "Compile code"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which is a relational database?",
-        "options": [
-          "PostgreSQL",
-          "Redis",
-          "HTML",
-          "Git"
-        ],
-        "correct_index": 0
-      },
-      {
-        "text": "What does an API allow?",
-        "options": [
-          "Only store images",
-          "Connect software systems",
-          "Replace hardware",
-          "Design logos"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which language runs natively in a browser?",
-        "options": [
-          "C++",
-          "Java",
-          "JavaScript",
-          "Rust"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What does Git track?",
-        "options": [
-          "Network speed",
-          "Source code changes",
-          "CPU temperature",
-          "Screen size"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which practice improves account security?",
-        "options": [
-          "Reusing passwords",
-          "Sharing codes",
-          "Multi-factor authentication",
-          "Public passwords"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What is cloud computing?",
-        "options": [
-          "Remote computing resources",
-          "Weather forecasting only",
-          "A local hard drive",
-          "A display technology"
-        ],
-        "correct_index": 0
-      }
-    ]
-  },
-  {
-    "name": "Cisco (sample)",
-    "questions": [
-      {
-        "text": "What does CPU stand for?",
-        "options": [
-          "Central Processing Unit",
-          "Computer Personal Utility",
-          "Central Program User",
-          "Control Processing Unit"
-        ],
-        "correct_index": 0
-      },
-      {
-        "text": "Which protocol secures web traffic?",
-        "options": [
-          "FTP",
-          "HTTP",
-          "HTTPS",
-          "SMTP"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "Which data structure follows FIFO?",
-        "options": [
-          "Stack",
-          "Queue",
-          "Tree",
-          "Graph"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "What is the purpose of DNS?",
-        "options": [
-          "Encrypt files",
-          "Resolve domain names",
-          "Store passwords",
-          "Compile code"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which is a relational database?",
-        "options": [
-          "PostgreSQL",
-          "Redis",
-          "HTML",
-          "Git"
-        ],
-        "correct_index": 0
-      },
-      {
-        "text": "What does an API allow?",
-        "options": [
-          "Only store images",
-          "Connect software systems",
-          "Replace hardware",
-          "Design logos"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which language runs natively in a browser?",
-        "options": [
-          "C++",
-          "Java",
-          "JavaScript",
-          "Rust"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What does Git track?",
-        "options": [
-          "Network speed",
-          "Source code changes",
-          "CPU temperature",
-          "Screen size"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which practice improves account security?",
-        "options": [
-          "Reusing passwords",
-          "Sharing codes",
-          "Multi-factor authentication",
-          "Public passwords"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What is cloud computing?",
-        "options": [
-          "Remote computing resources",
-          "Weather forecasting only",
-          "A local hard drive",
-          "A display technology"
-        ],
-        "correct_index": 0
-      }
-    ]
-  },
-  {
-    "name": "Oracle (sample)",
-    "questions": [
-      {
-        "text": "What does CPU stand for?",
-        "options": [
-          "Central Processing Unit",
-          "Computer Personal Utility",
-          "Central Program User",
-          "Control Processing Unit"
-        ],
-        "correct_index": 0
-      },
-      {
-        "text": "Which protocol secures web traffic?",
-        "options": [
-          "FTP",
-          "HTTP",
-          "HTTPS",
-          "SMTP"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "Which data structure follows FIFO?",
-        "options": [
-          "Stack",
-          "Queue",
-          "Tree",
-          "Graph"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "What is the purpose of DNS?",
-        "options": [
-          "Encrypt files",
-          "Resolve domain names",
-          "Store passwords",
-          "Compile code"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which is a relational database?",
-        "options": [
-          "PostgreSQL",
-          "Redis",
-          "HTML",
-          "Git"
-        ],
-        "correct_index": 0
-      },
-      {
-        "text": "What does an API allow?",
-        "options": [
-          "Only store images",
-          "Connect software systems",
-          "Replace hardware",
-          "Design logos"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which language runs natively in a browser?",
-        "options": [
-          "C++",
-          "Java",
-          "JavaScript",
-          "Rust"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What does Git track?",
-        "options": [
-          "Network speed",
-          "Source code changes",
-          "CPU temperature",
-          "Screen size"
-        ],
-        "correct_index": 1
-      },
-      {
-        "text": "Which practice improves account security?",
-        "options": [
-          "Reusing passwords",
-          "Sharing codes",
-          "Multi-factor authentication",
-          "Public passwords"
-        ],
-        "correct_index": 2
-      },
-      {
-        "text": "What is cloud computing?",
-        "options": [
-          "Remote computing resources",
-          "Weather forecasting only",
-          "A local hard drive",
-          "A display technology"
+          "تحديد الهدف، واتخاذ القرار النهائي، وتحمل مسؤولية ما يُطلق.",
+          "القيام بالبحث وكتابة المسوّدات.",
+          "إجراء فحوصات على عمله هو.",
+          "العمل بالتوازي مع agents آخرين."
         ],
         "correct_index": 0
       }

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorNote } from "./shared";
 import { getHostPlayers, releaseStudentName, removePlayer, updateQuestion } from "@/lib/quiz.functions";
-import { HOST_POLL_MS } from "@/lib/quiz-rules";
+import { HOST_POLL_MS, OPTION_LETTERS } from "@/lib/quiz-rules";
 
 type HostQuestion = {
   id: string;
@@ -75,14 +75,14 @@ function QuestionRow({ q }: { q: HostQuestion }) {
     return (
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-border py-4">
         <div className="min-w-0">
-          <div className="text-sm font-medium">
-            <span className="mr-3 text-primary">{String(q.position).padStart(2, "0")}</span>
+          <div dir="rtl" className="text-sm font-medium text-right">
+            <span className="me-3 text-primary">{String(q.position).padStart(2, "0")}</span>
             {q.text}
           </div>
-          <div className="mt-2 grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
+          <div dir="rtl" className="mt-2 grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
             {q.options.map((o, i) => (
               <p key={i} className={i === q.correctIndex ? "text-success" : ""}>
-                {"ABCD"[i]}. {o} {i === q.correctIndex && <Check className="inline size-3.5" />}
+                {OPTION_LETTERS[i]}. {o} {i === q.correctIndex && <Check className="inline size-3.5" />}
               </p>
             ))}
           </div>
@@ -95,12 +95,29 @@ function QuestionRow({ q }: { q: HostQuestion }) {
   return (
     <div className="grid gap-3 border-b border-border py-4">
       <ErrorNote message={error} />
-      <Input value={text} maxLength={500} onChange={(e) => setText(e.target.value)} aria-label="Question" />
+      <Input
+        dir="auto"
+        value={text}
+        maxLength={500}
+        onChange={(e) => setText(e.target.value)}
+        aria-label="Question"
+      />
       {options.map((o, i) => (
-        <label key={i} className="flex items-center gap-3 text-sm">
-          <input type="radio" name={`correct-${q.id}`} checked={correct === i} onChange={() => setCorrect(i)} aria-label={`Answer ${"ABCD"[i]} is correct`} />
-          <span className="w-4 text-primary">{"ABCD"[i]}</span>
-          <Input value={o} maxLength={200} onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))} />
+        <label key={i} dir="rtl" className="flex items-center gap-3 text-sm">
+          <input
+            type="radio"
+            name={`correct-${q.id}`}
+            checked={correct === i}
+            onChange={() => setCorrect(i)}
+            aria-label={`Answer ${OPTION_LETTERS[i]} is correct`}
+          />
+          <span className="w-4 text-primary">{OPTION_LETTERS[i]}</span>
+          <Input
+            dir="auto"
+            value={o}
+            maxLength={200}
+            onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))}
+          />
         </label>
       ))}
       <p className="text-xs text-muted-foreground">Select the circle next to the correct answer.</p>

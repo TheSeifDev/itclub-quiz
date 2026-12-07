@@ -9,14 +9,13 @@ import { codeSchema, nameSchema } from "@/lib/quiz-rules";
 import { ErrorNote } from "@/components/quiz/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import logo from "@/assets/logo.asset.json";
 
 export const Route = createFileRoute("/join/$code")({
   beforeLoad: ({ params }) => {
     if (!codeSchema.safeParse(params.code).success) throw notFound();
   },
   loader: ({ context, params }) => context.queryClient.ensureQueryData(sessionQuery(params.code)),
-  head: () => pageHead("Join a Round", "Enter your name and join the IT Club company challenge."),
+  head: () => pageHead("Join a Round", "Enter your name and join the i Fikra quiz challenge."),
   component: Join,
 });
 
@@ -58,7 +57,9 @@ function Join() {
   return (
     <div className="event-shell min-h-screen page-enter">
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center py-12">
-        <img src={logo.url} alt="IT Club" className="mx-auto mb-8 size-28 object-contain" />
+        <div className="club-hero-mark mx-auto mb-8" aria-hidden="true">
+          iF
+        </div>
         {data.error ? (
           <ErrorNote message={data.error} />
         ) : !session || session.status !== "open" ? (
