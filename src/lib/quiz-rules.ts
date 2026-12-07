@@ -4,8 +4,11 @@ export const MAX_QUESTIONS = 10;
 export const OPTION_LETTERS = ["أ", "ب", "ج", "د"] as const;
 const LATIN_OPTION_LETTERS = ["A", "B", "C", "D"] as const;
 const ARABIC_SCRIPT = /[\u0600-\u06FF]/;
+export function isRtlText(text: string): boolean {
+  return ARABIC_SCRIPT.test(text);
+}
 export function optionLettersFor(text: string): readonly string[] {
-  return ARABIC_SCRIPT.test(text) ? OPTION_LETTERS : LATIN_OPTION_LETTERS;
+  return isRtlText(text) ? OPTION_LETTERS : LATIN_OPTION_LETTERS;
 }
 export const POLL_MS = 5000;
 export const HOST_POLL_MS = 3000;

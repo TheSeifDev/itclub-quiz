@@ -420,7 +420,8 @@ export const updateQuestion = createServerFn({ method: "POST" })
               .transform((s) => s.replace(/[\u0000-\u001F\u007F]/g, ""))
               .pipe(z.string().min(1).max(200)),
           )
-          .length(4),
+          .min(3)
+          .max(4),
         correctIndex: z.number().int().min(0).max(3),
       })
       .strict()

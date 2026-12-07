@@ -11,6 +11,7 @@ import {
   nameSchema,
   normalizeNameKey,
   optionLettersFor,
+  isRtlText,
 } from "@/lib/quiz-rules";
 
 describe("Event rules", () => {
@@ -19,6 +20,8 @@ describe("Event rules", () => {
   it("uses Arabic letters for Arabic questions and Latin letters otherwise", () => {
     expect(optionLettersFor("ما هو الـ DNS؟")[0]).toBe("أ");
     expect(optionLettersFor("Was hast du gestern gemacht?")[0]).toBe("A");
+    expect(isRtlText("إيه الفرق بين الـ CV والـ Portfolio؟")).toBe(true);
+    expect(isRtlText("What is HTTPS?")).toBe(false);
   });
   it("polls players at 5s and host at 3s", () => {
     expect(POLL_MS).toBe(5000);

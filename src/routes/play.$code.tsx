@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Loader2, Trophy, X } from "lucide-react";
 import { playQuery, pageHead } from "@/lib/quiz-queries";
-import { codeSchema, optionLettersFor } from "@/lib/quiz-rules";
+import { codeSchema, isRtlText, optionLettersFor } from "@/lib/quiz-rules";
 import { submitAnswer } from "@/lib/quiz.functions";
 import { Header, Footer, Countdown, ErrorNote } from "@/components/quiz/shared";
 import { AnswerVideoModal, SoundCornerToggle } from "@/components/quiz/sound-controls";
@@ -57,6 +57,7 @@ function Play() {
   const finished = game && !feedback && (!currentQuestion || game.session.status !== "open");
   const locked = feedback !== null;
   const optionLetters = optionLettersFor(activeQuestion?.text ?? "");
+  const rtl = isRtlText(activeQuestion?.text ?? "");
 
   async function handleTap(questionId: string, optionIndex: number) {
     if (locked) return;
@@ -153,12 +154,12 @@ function Play() {
               Question {activeQuestion.position} / {game.questions.length}
             </p>
             <h1
-              dir="auto"
+              dir={rtl ? "rtl" : "auto"}
               className="mt-5 mb-8 text-start text-3xl leading-tight font-semibold whitespace-pre-line sm:text-4xl"
             >
               {activeQuestion.text}
             </h1>
-            <div dir="auto" className="grid gap-3 sm:grid-cols-2">
+            <div dir={rtl ? "rtl" : "auto"} className="grid gap-3 sm:grid-cols-2">
               {activeQuestion.options.map((o, i) => {
                 const isSelected = feedback?.choice === i;
                 const isChecking = isSelected && feedback?.status === "checking";
@@ -174,7 +175,7 @@ function Play() {
                     )}
                     <Button
                       variant="outline"
-                      dir="auto"
+                      dir={rtl ? "rtl" : "auto"}
                       className={[
                         "quiz-option w-full transition-colors",
                         isChecking ? "border-primary/80 bg-primary/15 text-foreground" : "",

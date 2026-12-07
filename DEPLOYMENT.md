@@ -9,11 +9,11 @@ This is a TanStack Start application, not Next.js. Neon is accessed from server-
 - `src/lib/neon.server.ts`: connector-only Neon transport.
 - `src/lib/quiz-rules.ts`: types and event rules.
 - `db/schema.sql`: initial schema/migration and atomic scoring routine.
-- `questions.json`: the event companies (i Fikra with ten MCQs, Fließend with three).
+- `questions.json`: the event companies (i Fikra with ten MCQs, Fließend with three, Take Offer with ten three-option MCQs).
 - `scripts/seed.ts`: event data importer that replaces all existing companies.
 
 ## Event setup
-1. `questions.json` defines the event companies: i Fikra (ten MCQs) and Fließend (three MCQs). The importer deletes every existing company, question, session, player and answer before loading the file, so only run it when a full reset is intended. Do not import while a session is running.
+1. `questions.json` defines the event companies: i Fikra (ten MCQs), Fließend (three MCQs) and Take Offer (ten three-option MCQs). The importer deletes every existing company, question, session, player and answer before loading the file, so only run it when a full reset is intended. Do not import while a session is running.
 2. Set `DATABASE_URL` to a Neon connection string for this quiz database. Use a dedicated least-privilege role in Neon.
 3. Create the host account table in Neon:
    ```sql

@@ -16,7 +16,7 @@ const schema = z
         .array(
           z.object({
             text: z.string().min(1).max(1000),
-            options: z.array(z.string().min(1).max(300)).length(4),
+            options: z.array(z.string().min(1).max(300)).min(3).max(4),
             correct_index: z.number().int().min(0).max(3),
           }),
         )
