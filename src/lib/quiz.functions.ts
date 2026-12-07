@@ -216,6 +216,12 @@ export const hostAction = createServerFn({ method: "POST" })
       } else if (data.action === "reveal") {
         if (view.status === "open")
           throw new PublicError("Close the round before revealing answers.");
+        // The read path treats an expired round as closed while its row can still
+        // say "open"; settle that row so the reveal update below can match it.
+        await neonExecute(
+          "update sessions set status='closed',ends_at=least(ends_at,now()) where code=$1 and status='open' and ends_at<=now()",
+          [data.code],
+        );
         const { rowCount } = await neonExecute(
           "update sessions set status='revealing',reveal_position=1,show_leaderboard=false where code=$1 and status='closed'",
           [data.code],

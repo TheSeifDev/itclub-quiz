@@ -77,6 +77,8 @@ export function Dashboard({ host = false }: { host?: boolean }) {
   const [password, setPassword] = useState("");
   const [revealMode, setRevealMode] = useState<"company" | "global" | null>(null);
   const [releasing, setReleasing] = useState(false);
+  const manualCloseRef = useRef(false);
+  const lastStatusRef = useRef<{ code: string; status: string } | null>(null);
   const [companyEditMode, setCompanyEditMode] = useState<"rename" | "create" | null>(null);
   const [companyDraft, setCompanyDraft] = useState("");
   const qc = useQueryClient();
@@ -105,6 +107,33 @@ export function Dashboard({ host = false }: { host?: boolean }) {
     enabled: host && unlocked === true && revealMode === "global",
     retry: false,
   });
+
+  useEffect(() => {
+    manualCloseRef.current = false;
+  }, [session?.code]);
+
+  // Present the company board as soon as the round timer expires, using the same
+  // reveal stage and rank sounds as the global board.
+  useEffect(() => {
+    if (!host || unlocked !== true) return;
+    if (!session) {
+      lastStatusRef.current = null;
+      return;
+    }
+    const previous = lastStatusRef.current;
+    lastStatusRef.current = { code: session.code, status: session.status };
+    if (
+      previous &&
+      previous.code === session.code &&
+      previous.status === "open" &&
+      session.status === "closed" &&
+      !manualCloseRef.current &&
+      revealMode === null
+    ) {
+      setRevealMode("company");
+    }
+  }, [host, unlocked, session, revealMode]);
+
   useEffect(() => {
     setOrigin(window.location.origin);
     setHydrated(true);
@@ -705,8 +734,10 @@ export function Dashboard({ host = false }: { host?: boolean }) {
                     variant="outline"
                     disabled={busy}
                     onClick={() => {
-                      if (confirm("Close this round now? Remaining answers will not be accepted."))
+                      if (confirm("Close this round now? Remaining answers will not be accepted.")) {
+                        manualCloseRef.current = true;
                         void doAction("close");
+                      }
                     }}
                   >
                     <Square />
@@ -726,6 +757,16 @@ export function Dashboard({ host = false }: { host?: boolean }) {
                   >
                     <Eye />
                     Reveal answers
+                  </Button>
+                )}
+                {session?.status === "closed" && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => setRevealMode("company")}
+                    disabled={busy}
+                  >
+                    <Trophy />
+                    Reveal Company Board
                   </Button>
                 )}
                 {session?.status === "revealing" && (
