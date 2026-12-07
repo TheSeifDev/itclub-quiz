@@ -3,6 +3,7 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ArrowRight, UserRound } from "lucide-react";
+import logo from "@/assets/logo.asset.json";
 import { sessionQuery, pageHead } from "@/lib/quiz-queries";
 import { getStudentStatus, joinSession } from "@/lib/quiz.functions";
 import { codeSchema, nameSchema } from "@/lib/quiz-rules";
@@ -57,9 +58,7 @@ function Join() {
   return (
     <div className="event-shell min-h-screen page-enter">
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center py-12">
-        <div className="club-hero-mark mx-auto mb-8" aria-hidden="true">
-          iF
-        </div>
+        <img src={logo.url} alt="IT Club" className="mx-auto mb-8 size-28 object-contain" />
         {data.error ? (
           <ErrorNote message={data.error} />
         ) : !session || session.status !== "open" ? (
@@ -74,11 +73,7 @@ function Join() {
             <p className="mt-2 text-sm text-muted-foreground">
               Tap below to jump straight into {session.companyName}.
             </p>
-            <Button
-              className="mt-6 h-12 w-full"
-              disabled={busy}
-              onClick={() => void submitJoin()}
-            >
+            <Button className="mt-6 h-12 w-full" disabled={busy} onClick={() => void submitJoin()}>
               {busy ? "Joining…" : "Join round"}
               <ArrowRight />
             </Button>

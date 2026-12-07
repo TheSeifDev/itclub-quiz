@@ -193,31 +193,10 @@ h3,
   align-items: center;
   gap: 12px;
 }
-.club-brand-mark,
-.club-hero-mark {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  background: linear-gradient(145deg, oklch(0.76 0.13 214), oklch(0.58 0.12 222));
-  color: var(--primary-foreground);
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  box-shadow:
-    0 18px 40px oklch(0.76 0.13 214 / 22%),
-    inset 0 0 0 1px oklch(1 0 0 / 18%);
-}
-.club-brand-mark {
+.club-brand img {
   width: 58px;
   height: 58px;
-  border-radius: 14px;
-  font-size: 22px;
-}
-.club-hero-mark {
-  width: 112px;
-  height: 112px;
-  border-radius: 28px;
-  font-size: 44px;
+  object-fit: contain;
 }
 .eyebrow {
   font-size: 11px;
@@ -538,12 +517,6 @@ h3,
   .event-header {
     height: 80px;
   }
-  .club-brand-mark {
-    width: 44px;
-    height: 44px;
-    border-radius: 11px;
-    font-size: 18px;
-  }
   .lobby-heading {
     padding: 28px 0 20px;
     flex-direction: column;
@@ -606,16 +579,36 @@ h3,
 }
 
 @keyframes shake-wrong {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-6px); }
-  40% { transform: translateX(6px); }
-  60% { transform: translateX(-4px); }
-  80% { transform: translateX(4px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
 }
 @keyframes float-points {
-  0% { opacity: 0; transform: translateY(8px) scale(0.85); }
-  25% { opacity: 1; transform: translateY(-4px) scale(1.05); }
-  100% { opacity: 0; transform: translateY(-22px) scale(1); }
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(1);
+  }
 }
 .shake-wrong {
   animation: shake-wrong 0.38s ease-out;
